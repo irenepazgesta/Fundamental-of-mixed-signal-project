@@ -1,0 +1,424 @@
+{% extends "base.html" %}
+
+{% block page_title %}Access Logs{% endblock %}
+{% block page_subtitle %}View and monitor room access history{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+    
+    <!-- Stats Cards -->
+    <div class="grid grid-cols-1 md:grid-cols-4 gap-6">
+        <div class="bg-gradient-to-br from-blue-500 to-blue-600 rounded-2xl shadow-lg p-6 text-white">
+            <div class="flex items-center justify-between mb-2">
+                <i class="bi bi-door-open text-3xl opacity-80"></i>
+                <span class="text-2xl font-bold">{{ total_logs }}</span>
+            </div>
+            <p class="text-blue-100 text-sm">Total Access Logs</p>
+        </div>
+
+        <div class="bg-gradient-to-br from-green-500 to-green-600 rounded-2xl shadow-lg p-6 text-white">
+            <div class="flex items-center justify-between mb-2">
+                <i class="bi bi-check-circle text-3xl opacity-80"></i>
+                <span class="text-2xl font-bold">{{ granted_logs }}</span>
+            </div>
+            <p class="text-green-100 text-sm">Access Granted</p>
+        </div>
+
+        <div class="bg-gradient-to-br from-red-500 to-red-600 rounded-2xl shadow-lg p-6 text-white">
+            <div class="flex items-center justify-between mb-2">
+                <i class="bi bi-x-circle text-3xl opacity-80"></i>
+                <span class="text-2xl font-bold">{{ denied_logs }}</span>
+            </div>
+            <p class="text-red-100 text-sm">Access Denied</p>
+        </div>
+
+        <div class="bg-gradient-to-br from-purple-500 to-purple-600 rounded-2xl shadow-lg p-6 text-white">
+            <div class="flex items-center justify-between mb-2">
+                <i class="bi bi-calendar-day text-3xl opacity-80"></i>
+                <span class="text-2xl font-bold">{{ today_logs }}</span>
+            </div>
+            <p class="text-purple-100 text-sm">Today's Access</p>
+        </div>
+    </div>
+
+    <!-- Filter & Search Section -->
+    <div class="bg-white rounded-2xl shadow-lg p-6">
+        <div class="flex items-center justify-between mb-4">
+            <h3 class="text-lg font-bold text-gray-800">
+                <i class="bi bi-funnel text-blue-600 mr-2"></i>Filter & Search Logs
+            </h3>
+            <div class="flex gap-2">
+                <a href="{% url 'export_access_logs' %}?{{ request.GET.urlencode }}" 
+                   class="px-4 py-2 bg-green-600 text-white rounded-xl hover:bg-green-700 transition-colors font-medium">
+                    <i class="bi bi-download mr-2"></i>Export CSV
+                </a>
+                <form method="POST" action="{% url 'bulk_delete_logs' %}" onsubmit="return confirm('This will delete all logs matching your current filters. Continue?');">
+                    {% csrf_token %}
+                    <input type="hidden" name="room" value="{{ room_filter }}">
+                    <input type="hidden" name="status" value="{{ status_filter }}">
+                    <input type="hidden" name="date_from" value="{{ date_from }}">
+                    <input type="hidden" name="date_to" value="{{ date_to }}">
+                    <input type="hidden" name="search" value="{{ search_query }}">
+                    <button type="submit"
+                            class="px-4 py-2 bg-red-600 text-white rounded-xl hover:bg-red-700 transition-colors font-medium">
+                        <i class="bi bi-trash mr-2"></i>Bulk Delete
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <form method="GET" class="space-y-4">
+            <!-- Search Bar -->
+            <div>
+                <label class="block text-sm font-semibold text-gray-700 mb-2">Search</label>
+                <input type="text" name="search" value="{{ search_query }}" 
+                       placeholder="Search by faculty name, employee ID, or card UID..."
+                       class="w-full px-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500">
+            </div>
+
+            <!-- Filters Row -->
+            <div class="grid grid-cols-1 md:grid-cols-5 gap-4">
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-2">Room</label>
+                    <select name="room" class="w-full px-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500">
+                        <option value="">All Rooms</option>
+                        {% for room in rooms %}
+                        <option value="{{ room.pk }}" {% if room_filter == room.pk|stringformat:"s" %}selected{% endif %}>
+                            {{ room.room_number }} - {{ room.room_name }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-2">Status</label>
+                    <select name="status" class="w-full px-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500">
+                        <option value="">All Status</option>
+                        <option value="granted" {% if status_filter == "granted" %}selected{% endif %}>Granted</option>
+                        <option value="denied" {% if status_filter == "denied" %}selected{% endif %}>Denied</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-2">Date From</label>
+                    <input type="date" name="date_from" value="{{ date_from }}"
+                           class="w-full px-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500">
+                </div>
+
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-2">Date To</label>
+                    <input type="date" name="date_to" value="{{ date_to }}"
+                           class="w-full px-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500">
+                </div>
+
+                <div class="flex items-end gap-2">
+                    <button type="submit" 
+                            class="flex-1 px-6 py-2 bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition-colors font-medium">
+                        <i class="bi bi-search mr-2"></i>Search
+                    </button>
+                    <a href="{% url 'access_logs' %}" 
+                       class="px-4 py-2 bg-gray-200 text-gray-700 rounded-xl hover:bg-gray-300 transition-colors">
+                        <i class="bi bi-x-lg"></i>
+                    </a>
+                </div>
+            </div>
+        </form>
+    </div>
+
+    <!-- Access Logs Table -->
+    <div class="bg-white rounded-2xl shadow-lg overflow-hidden">
+        <div class="px-6 py-4 border-b border-gray-200">
+            <h3 class="text-xl font-bold text-gray-800">
+                Access Logs
+                {% if logs.paginator.count %}
+                <span class="text-sm text-gray-500 font-normal ml-2">
+                    ({{ logs.paginator.count }} total)
+                </span>
+                {% endif %}
+            </h3>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="w-full">
+                <thead class="bg-gray-50 border-b border-gray-200">
+                    <tr>
+                        <th class="px-6 py-4 text-left text-sm font-semibold text-gray-700">Timestamp</th>
+                        <th class="px-6 py-4 text-left text-sm font-semibold text-gray-700">Faculty</th>
+                        <th class="px-6 py-4 text-left text-sm font-semibold text-gray-700">Card UID</th>
+                        <th class="px-6 py-4 text-left text-sm font-semibold text-gray-700">Room</th>
+                        <th class="px-6 py-4 text-left text-sm font-semibold text-gray-700">ESP32 Device</th>
+                        <th class="px-6 py-4 text-left text-sm font-semibold text-gray-700">Status</th>
+                        <th class="px-6 py-4 text-left text-sm font-semibold text-gray-700">Reason</th>
+                        <th class="px-6 py-4 text-center text-sm font-semibold text-gray-700">Actions</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                    {% for log in logs %}
+                    <tr class="hover:bg-gray-50 transition-colors">
+                        <td class="px-6 py-4">
+                            <div class="text-sm">
+                                <p class="font-medium text-gray-800">{{ log.timestamp|date:"M d, Y" }}</p>
+                                <p class="text-gray-500">{{ log.timestamp|date:"H:i:s" }}</p>
+                            </div>
+                        </td>
+                        <td class="px-6 py-4">
+                            {% if log.rfid_card %}
+                            <div class="flex items-center space-x-3">
+                                <div class="w-10 h-10 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-xl flex items-center justify-center text-white font-bold">
+                                    {{ log.rfid_card.faculty.full_name|first|upper }}
+                                </div>
+                                <div>
+                                    <p class="font-semibold text-gray-800">{{ log.rfid_card.faculty.full_name }}</p>
+                                    <p class="text-xs text-gray-500">{{ log.rfid_card.faculty.employee_id }}</p>
+                                </div>
+                            </div>
+                            {% else %}
+                            <span class="text-gray-400 text-sm">Unknown</span>
+                            {% endif %}
+                        </td>
+                        <td class="px-6 py-4">
+                            <span class="px-3 py-1 bg-gray-100 text-gray-700 rounded-lg font-mono text-xs">
+                                {{ log.uid }}
+                            </span>
+                        </td>
+                        <td class="px-6 py-4">
+                            {% if log.room %}
+                            <div>
+                                <p class="font-semibold text-gray-800">{{ log.room.room_number }}</p>
+                                <p class="text-xs text-gray-500">{{ log.room.room_name }}</p>
+                            </div>
+                            {% else %}
+                            <span class="text-gray-400 text-sm">N/A</span>
+                            {% endif %}
+                        </td>
+                        <td class="px-6 py-4">
+                            {% if log.esp32_device %}
+                            <span class="text-sm text-gray-700">{{ log.esp32_device.device_name }}</span>
+                            {% else %}
+                            <span class="text-gray-400 text-sm">Unknown</span>
+                            {% endif %}
+                        </td>
+                        <td class="px-6 py-4">
+                            {% if log.access_granted %}
+                            <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-green-100 text-green-700">
+                                <i class="bi bi-check-circle-fill mr-1"></i> Granted
+                            </span>
+                            {% else %}
+                            <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-red-100 text-red-700">
+                                <i class="bi bi-x-circle-fill mr-1"></i> Denied
+                            </span>
+                            {% endif %}
+                        </td>
+                        <td class="px-6 py-4">
+                            {% if log.denial_reason %}
+                            <span class="text-sm text-red-600">{{ log.denial_reason }}</span>
+                            {% else %}
+                            <span class="text-sm text-green-600">Access granted</span>
+                            {% endif %}
+                        </td>
+                        <td class="px-6 py-4 text-center">
+                          <a href="{% url 'delete_access_log' log.pk %}"
+                             class="inline-block px-3 py-1 bg-red-100 text-red-700 rounded-lg hover:bg-red-200 transition-colors text-sm font-medium">
+                              <i class="bi bi-trash"></i>
+                          </a>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="8" class="px-6 py-12 text-center">
+                            <i class="bi bi-inbox text-6xl text-gray-300 mb-4 block"></i>
+                            <p class="text-gray-500 text-lg">No access logs found</p>
+                            {% if search_query or room_filter or status_filter or date_from or date_to %}
+                            <p class="text-gray-400 text-sm mt-2">Try adjusting your filters</p>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Pagination -->
+        {% if logs.has_other_pages %}
+        <div class="px-6 py-4 border-t border-gray-200 flex items-center justify-between">
+            <div class="text-sm text-gray-600">
+                Showing {{ logs.start_index }} to {{ logs.end_index }} of {{ logs.paginator.count }} entries
+            </div>
+            <div class="flex space-x-2">
+                {% if logs.has_previous %}
+                <a href="?page={{ logs.previous_page_number }}&{{ request.GET.urlencode }}" 
+                   class="px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition-colors">
+                    <i class="bi bi-chevron-left"></i> Previous
+                </a>
+                {% endif %}
+                
+                <span class="px-4 py-2 bg-blue-600 text-white rounded-lg font-semibold">
+                    {{ logs.number }} of {{ logs.paginator.num_pages }}
+                </span>
+                
+                {% if logs.has_next %}
+                <a href="?page={{ logs.next_page_number }}&{{ request.GET.urlencode }}" 
+                   class="px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition-colors">
+                    Next <i class="bi bi-chevron-right"></i>
+                </a>
+                {% endif %}
+            </div>
+        </div>
+        {% endif %}
+    </div>
+
+</div>
+
+<!-- Delete Confirmation Modal -->
+<div id="deleteModal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+    <div class="bg-white rounded-2xl p-8 max-w-md w-full mx-4 shadow-2xl">
+        <div class="text-center mb-6">
+            <div class="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                <i class="bi bi-exclamation-triangle text-3xl text-red-600"></i>
+            </div>
+            <h3 class="text-2xl font-bold text-gray-800 mb-2">Delete Access Log?</h3>
+            <p class="text-gray-600" id="deleteMessage"></p>
+        </div>
+        
+        <form id="deleteForm" method="POST">
+            {% csrf_token %}
+            <div class="flex gap-3">
+                <button type="button" onclick="closeDeleteModal()" 
+                        class="flex-1 px-6 py-3 bg-gray-200 text-gray-700 rounded-xl hover:bg-gray-300 transition-colors font-medium">
+                    Cancel
+                </button>
+                <button type="submit" 
+                        class="flex-1 px-6 py-3 bg-red-600 text-white rounded-xl hover:bg-red-700 transition-colors font-medium">
+                    Delete
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Bulk Delete Modal -->
+<div id="bulkDeleteModal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+    <div class="bg-white rounded-2xl p-8 max-w-md w-full mx-4 shadow-2xl">
+        <div class="text-center mb-6">
+            <div class="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                <i class="bi bi-trash text-3xl text-red-600"></i>
+            </div>
+            <h3 class="text-2xl font-bold text-gray-800 mb-2">Bulk Delete Logs</h3>
+            <p class="text-gray-600">This will delete all logs matching your current filters. This action cannot be undone!</p>
+        </div>
+        
+        <form id="bulkDeleteForm" action="{% url 'bulk_delete_logs' %}" method="POST">
+            {% csrf_token %}
+            <input type="hidden" name="room" value="{{ room_filter }}">
+            <input type="hidden" name="status" value="{{ status_filter }}">
+            <input type="hidden" name="date_from" value="{{ date_from }}">
+            <input type="hidden" name="date_to" value="{{ date_to }}">
+            <input type="hidden" name="search" value="{{ search_query }}">
+            
+            <div class="flex gap-3">
+                <button type="button" onclick="closeBulkDeleteModal()" 
+                        class="flex-1 px-6 py-3 bg-gray-200 text-gray-700 rounded-xl hover:bg-gray-300 transition-colors font-medium">
+                    Cancel
+                </button>
+                <button id="bulkDeleteSubmitBtn" type="submit" 
+                        class="flex-1 px-6 py-3 bg-red-600 text-white rounded-xl hover:bg-red-700 transition-colors font-medium">
+                    Delete All
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+// Delete single log
+function deleteLog(btn) {
+    const modal = document.getElementById('deleteModal');
+    const form = document.getElementById('deleteForm');
+    const message = document.getElementById('deleteMessage');
+
+    const facultyName = btn?.dataset?.facultyName || 'Unknown';
+    const deleteUrl = btn?.dataset?.deleteUrl;
+
+    message.textContent = `Delete access log for ${facultyName}?`;
+    if (deleteUrl) {
+        form.action = deleteUrl;
+    }
+    modal.classList.remove('hidden');
+}
+
+function closeDeleteModal() {
+    document.getElementById('deleteModal').classList.add('hidden');
+}
+
+// Bulk delete functions
+function showBulkDeleteModal() {
+    document.getElementById('bulkDeleteModal').classList.remove('hidden');
+}
+
+function closeBulkDeleteModal() {
+    document.getElementById('bulkDeleteModal').classList.add('hidden');
+}
+
+// Close modals on ESC key
+document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') {
+        closeDeleteModal();
+        closeBulkDeleteModal();
+    }
+});
+
+function initAccessLogModals() {
+    // Attach single delete button handlers
+    const deleteButtons = document.querySelectorAll('button[data-delete-url]');
+    deleteButtons.forEach((btn) => {
+        btn.addEventListener('click', function(e) {
+            e.preventDefault();
+            deleteLog(this);
+        });
+    });
+
+    // Attach bulk delete button handler
+    const bulkBtn = document.getElementById('bulkDeleteBtn');
+    if (bulkBtn) {
+        bulkBtn.addEventListener('click', function(e) {
+            e.preventDefault();
+            showBulkDeleteModal();
+        });
+    }
+
+    // Force-submit bulk delete form to ensure POST is sent
+    const bulkDeleteForm = document.getElementById('bulkDeleteForm');
+    const bulkDeleteSubmitBtn = document.getElementById('bulkDeleteSubmitBtn');
+    if (bulkDeleteForm && bulkDeleteSubmitBtn) {
+        bulkDeleteSubmitBtn.addEventListener('click', function(e) {
+            e.preventDefault();
+            bulkDeleteForm.submit();
+        });
+    }
+
+    // Close delete modal on background click
+    const deleteModal = document.getElementById('deleteModal');
+    if (deleteModal) {
+        deleteModal.addEventListener('click', function(e) {
+            if (e.target === this) closeDeleteModal();
+        });
+    }
+
+    // Close bulk delete modal on background click
+    const bulkDeleteModal = document.getElementById('bulkDeleteModal');
+    if (bulkDeleteModal) {
+        bulkDeleteModal.addEventListener('click', function(e) {
+            if (e.target === this) closeBulkDeleteModal();
+        });
+    }
+}
+
+// Ensure handlers attach even if DOMContentLoaded already fired
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initAccessLogModals);
+} else {
+    initAccessLogModals();
+}
+</script>
+
+{% endblock %}

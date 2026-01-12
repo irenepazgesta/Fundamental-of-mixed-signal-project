@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+
+{% block page_title %}Room Management{% endblock %}
+{% block page_subtitle %}Manage rooms and facilities{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+    
+    <div class="flex justify-between items-center">
+        <div>
+            <h3 class="text-2xl font-bold text-gray-800">All Rooms</h3>
+            <p class="text-gray-600 mt-1">Total: {{ rooms.count }} rooms</p>
+        </div>
+        <a href="{% url 'room_create' %}" 
+           class="flex items-center space-x-2 px-6 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-xl hover:shadow-lg hover:scale-105 transition-all duration-200">
+            <i class="bi bi-plus-circle text-xl"></i>
+            <span class="font-semibold">Add Room</span>
+        </a>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        {% for room in rooms %}
+        <div class="bg-white rounded-2xl shadow-md hover:shadow-xl transition-all duration-300 overflow-hidden group">
+            <div class="bg-gradient-to-br from-blue-500 to-indigo-600 p-6 text-white">
+                <div class="flex items-center justify-between mb-2">
+                    <div class="w-12 h-12 bg-white/20 backdrop-blur rounded-xl flex items-center justify-center">
+                        <i class="bi bi-door-open text-2xl"></i>
+                    </div>
+                    <span class="px-3 py-1 bg-white/20 backdrop-blur rounded-full text-xs font-semibold">
+                        {{ room.room_type }}
+                    </span>
+                </div>
+                <h4 class="text-2xl font-bold mb-1">{{ room.room_number }}</h4>
+                <p class="text-blue-100">{{ room.room_name }}</p>
+            </div>
+
+            <div class="p-6 space-y-3">
+                <div class="flex items-center space-x-2 text-sm text-gray-600">
+                    <i class="bi bi-building text-blue-600"></i>
+                    <span>{{ room.building }}, Floor {{ room.floor }}</span>
+                </div>
+                <div class="flex items-center space-x-2 text-sm text-gray-600">
+                    <i class="bi bi-people text-blue-600"></i>
+                    <span>Capacity: {{ room.capacity }}</span>
+                </div>
+                
+                {% if room.is_active %}
+                <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-green-100 text-green-700">
+                    <i class="bi bi-check-circle-fill mr-1"></i> Active
+                </span>
+                {% else %}
+                <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-red-100 text-red-700">
+                    <i class="bi bi-x-circle-fill mr-1"></i> Inactive
+                </span>
+                {% endif %}
+
+                <div class="pt-3 border-t">
+                    <a href="{% url 'room_edit' room.pk %}" 
+                       class="block text-center px-4 py-2 bg-blue-50 text-blue-600 rounded-xl hover:bg-blue-100 transition-colors font-medium text-sm">
+                        <i class="bi bi-pencil"></i> Edit Room
+                    </a>
+                </div>
+            </div>
+        </div>
+        {% empty %}
+        <div class="col-span-full text-center py-12">
+            <i class="bi bi-door-open text-6xl text-gray-300 mb-4"></i>
+            <p class="text-gray-500 text-lg">No rooms found</p>
+        </div>
+        {% endfor %}
+    </div>
+
+</div>
+{% endblock %}

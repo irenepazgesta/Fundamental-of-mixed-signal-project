@@ -1,0 +1,339 @@
+{% extends "base.html" %}
+
+{% block page_title %}Register RFID Card{% endblock %}
+{% block page_subtitle %}Register new RFID card for {{ faculty.full_name }}{% endblock %}
+
+{% block content %}
+<div class="max-w-2xl mx-auto">
+    <a href="{% url 'faculty_detail' faculty.pk %}" class="inline-flex items-center space-x-2 text-blue-600 hover:text-blue-700 font-medium mb-6">
+        <i class="bi bi-arrow-left"></i>
+        <span>Back to Faculty Details</span>
+    </a>
+
+    <div class="bg-white rounded-2xl shadow-lg p-8">
+        <div class="text-center mb-8">
+            <div class="w-20 h-20 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-3xl flex items-center justify-center mx-auto mb-4">
+                <i class="bi bi-credit-card text-white text-4xl"></i>
+            </div>
+            <h2 class="text-2xl font-bold text-gray-800 mb-2">Register RFID Card</h2>
+            <p class="text-gray-600">For {{ faculty.full_name }}</p>
+        </div>
+
+        <!-- ESP32 Registration Mode Control -->
+        <div class="mb-6 p-4 bg-gradient-to-r from-purple-50 to-blue-50 rounded-xl border-2 border-purple-200">
+            <div class="flex items-center justify-between mb-3">
+                <div class="flex items-center space-x-3">
+                    <div class="w-10 h-10 bg-purple-500 rounded-full flex items-center justify-center">
+                        <i class="bi bi-hdd-network text-white text-xl"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-bold text-gray-800">ESP32 Scanner Mode</h3>
+                        <p class="text-sm text-gray-600">Enable registration mode on your RFID reader</p>
+                    </div>
+                </div>
+                <button id="enableRegistrationBtn" onclick="enableRegistrationMode()" 
+                        class="px-6 py-3 bg-gradient-to-r from-purple-600 to-indigo-600 text-white rounded-xl hover:shadow-lg transition-all font-medium">
+                    <i class="bi bi-broadcast-pin mr-2"></i>
+                    <span id="btnText">Enable Scanner</span>
+                </button>
+            </div>
+            
+            <div id="scannerStatus" class="hidden mt-3 p-3 bg-white rounded-lg border border-purple-200">
+                <div class="flex items-center space-x-2">
+                    <div class="animate-pulse w-3 h-3 bg-green-500 rounded-full"></div>
+                    <span class="text-sm font-medium text-gray-700">Scanner ready - Please scan your RFID card</span>
+                </div>
+            </div>
+
+            <!-- Debug Console -->
+            <div id="debugConsole" class="hidden mt-3 p-3 bg-gray-900 text-green-400 rounded-lg font-mono text-xs max-h-40 overflow-y-auto">
+                <div class="font-bold text-yellow-400 mb-2">Debug Console:</div>
+                <div id="debugMessages"></div>
+            </div>
+            <button onclick="toggleDebug()" class="mt-2 text-xs text-gray-500 hover:text-gray-700">
+                <i class="bi bi-bug"></i> Toggle Debug Console
+            </button>
+        </div>
+
+        <form method="POST" id="rfidForm" class="space-y-6">
+            {% csrf_token %}
+            
+            <div>
+                <label class="block text-sm font-semibold text-gray-700 mb-2">Card UID *</label>
+                <div class="relative">
+                    <input type="text" name="uid" id="uidInput" required placeholder="Scan card or enter UID manually"
+                           class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition">
+                    <div id="scanIndicator" class="hidden absolute right-3 top-3">
+                        <div class="flex items-center space-x-2 text-green-600">
+                            <i class="bi bi-check-circle-fill text-xl"></i>
+                            <span class="text-sm font-medium">Scanned!</span>
+                        </div>
+                    </div>
+                </div>
+                <p class="text-xs text-gray-500 mt-2">
+                    <i class="bi bi-info-circle mr-1"></i>
+                    Enable scanner mode above, then scan your RFID card. The UID will auto-fill.
+                </p>
+            </div>
+
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-2">Issue Date *</label>
+                    <input type="date" name="issue_date" id="issueDate" required
+                           class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition">
+                </div>
+
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-2">Expiry Date</label>
+                    <input type="date" name="expiry_date" id="expiryDate"
+                           class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition">
+                </div>
+            </div>
+
+            <div class="flex justify-end space-x-3 pt-6 border-t">
+                <a href="{% url 'faculty_detail' faculty.pk %}" 
+                   class="px-6 py-3 bg-gray-200 text-gray-700 rounded-xl hover:bg-gray-300 transition-colors font-medium">
+                    Cancel
+                </a>
+                <button type="submit" 
+                        class="px-6 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-xl hover:shadow-lg transition-all font-medium">
+                    <i class="bi bi-check-circle mr-2"></i>
+                    Register Card
+                </button>
+            </div>
+        </form>
+    </div>
+
+    <!-- Instructions Card -->
+    <div class="mt-6 bg-blue-50 rounded-xl p-6 border border-blue-200">
+        <h4 class="font-bold text-gray-800 mb-3 flex items-center">
+            <i class="bi bi-info-circle-fill text-blue-600 mr-2"></i>
+            How to Register RFID Card
+        </h4>
+        <ol class="space-y-2 text-sm text-gray-700">
+            <li class="flex items-start">
+                <span class="font-bold text-blue-600 mr-2">1.</span>
+                <span>Click "Enable Scanner" button above to put ESP32 in registration mode</span>
+            </li>
+            <li class="flex items-start">
+                <span class="font-bold text-blue-600 mr-2">2.</span>
+                <span>Wait for "Scanner ready" message (ESP32 will receive command within 2 seconds)</span>
+            </li>
+            <li class="flex items-start">
+                <span class="font-bold text-blue-600 mr-2">3.</span>
+                <span>Scan your RFID card on the ESP32 reader</span>
+            </li>
+            <li class="flex items-start">
+                <span class="font-bold text-blue-600 mr-2">4.</span>
+                <span>The card UID will automatically appear in the field above</span>
+            </li>
+            <li class="flex items-start">
+                <span class="font-bold text-blue-600 mr-2">5.</span>
+                <span>Set issue and expiry dates, then click "Register Card"</span>
+            </li>
+        </ol>
+        <div class="mt-4 p-3 bg-yellow-50 border border-yellow-200 rounded-lg">
+            <p class="text-xs text-yellow-800">
+                <i class="bi bi-exclamation-triangle mr-1"></i>
+                <strong>Troubleshooting:</strong> If scanner doesn't enable, check ESP32 serial monitor and enable the debug console above.
+            </p>
+        </div>
+    </div>
+</div>
+
+<script>
+let registrationModeActive = false;
+let pollingInterval = null;
+
+// Debug console
+function logDebug(message, type = 'info') {
+    const debugMessages = document.getElementById('debugMessages');
+    const timestamp = new Date().toLocaleTimeString();
+    const colors = {
+        'info': 'text-green-400',
+        'error': 'text-red-400',
+        'warn': 'text-yellow-400',
+        'success': 'text-blue-400'
+    };
+    const color = colors[type] || 'text-green-400';
+    debugMessages.innerHTML += `<div class="${color}">[${timestamp}] ${message}</div>`;
+    debugMessages.scrollTop = debugMessages.scrollHeight;
+    console.log(`[${timestamp}] ${message}`);
+}
+
+function toggleDebug() {
+    const debugConsole = document.getElementById('debugConsole');
+    debugConsole.classList.toggle('hidden');
+}
+
+// Set today as default issue date
+document.getElementById('issueDate').valueAsDate = new Date();
+
+// Set expiry date to 1 year from now
+let expiryDate = new Date();
+expiryDate.setFullYear(expiryDate.getFullYear() + 1);
+document.getElementById('expiryDate').valueAsDate = expiryDate;
+
+// Get CSRF token
+function getCookie(name) {
+    let cookieValue = null;
+    if (document.cookie && document.cookie !== '') {
+        const cookies = document.cookie.split(';');
+        for (let i = 0; i < cookies.length; i++) {
+            const cookie = cookies[i].trim();
+            if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                break;
+            }
+        }
+    }
+    return cookieValue;
+}
+
+async function enableRegistrationMode() {
+    const btn = document.getElementById('enableRegistrationBtn');
+    const btnText = document.getElementById('btnText');
+    const status = document.getElementById('scannerStatus');
+    
+    if (registrationModeActive) {
+        // Disable registration mode
+        logDebug('Disabling registration mode...', 'info');
+        
+        try {
+            const response = await fetch('/api/disable-registration/', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': getCookie('csrftoken')
+                }
+            });
+            
+            logDebug(`Disable response: ${response.status}`, response.ok ? 'success' : 'error');
+            
+            registrationModeActive = false;
+            clearInterval(pollingInterval);
+            btn.classList.remove('from-red-600', 'to-pink-600');
+            btn.classList.add('from-purple-600', 'to-indigo-600');
+            btnText.textContent = 'Enable Scanner';
+            status.classList.add('hidden');
+            logDebug('Registration mode disabled', 'success');
+        } catch (error) {
+            logDebug(`Error disabling: ${error.message}`, 'error');
+        }
+        return;
+    }
+    
+    logDebug('Enabling registration mode...', 'info');
+    logDebug('Sending POST to /api/enable-registration/', 'info');
+    
+    try {
+        const response = await fetch('/api/enable-registration/', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': getCookie('csrftoken')
+            }
+        });
+        
+        logDebug(`Response status: ${response.status}`, 'info');
+        
+        if (response.ok) {
+            const data = await response.json();
+            logDebug(`Response data: ${JSON.stringify(data)}`, 'success');
+            
+            registrationModeActive = true;
+            btn.classList.remove('from-purple-600', 'to-indigo-600');
+            btn.classList.add('from-red-600', 'to-pink-600');
+            btnText.textContent = 'Disable Scanner';
+            status.classList.remove('hidden');
+            
+            logDebug('Registration mode enabled successfully!', 'success');
+            logDebug('ESP32 should detect mode change within 2 seconds', 'info');
+            logDebug('Starting to poll for scanned UID...', 'info');
+            
+            // Start polling for scanned UID
+            startPolling();
+        } else {
+            const errorText = await response.text();
+            logDebug(`Server error: ${response.status} - ${errorText}`, 'error');
+            alert('Failed to enable registration mode. Check debug console and Django server.');
+        }
+    } catch (error) {
+        logDebug(`Network error: ${error.message}`, 'error');
+        logDebug('Possible issues:', 'warn');
+        logDebug('1. Django server not running', 'warn');
+        logDebug('2. Wrong server URL', 'warn');
+        logDebug('3. Network/firewall blocking', 'warn');
+        alert(`Error: ${error.message}\n\nCheck debug console for details.`);
+    }
+}
+
+function startPolling() {
+    logDebug('Polling started - checking for scanned UID every 1 second', 'info');
+    let pollCount = 0;
+    
+    pollingInterval = setInterval(async () => {
+        pollCount++;
+        
+        try {
+            const response = await fetch('/api/get-scanned-uid/');
+            
+            if (!response.ok) {
+                logDebug(`Poll #${pollCount} - Error: ${response.status}`, 'error');
+                return;
+            }
+            
+            const data = await response.json();
+            
+            if (data.uid) {
+                // UID was scanned!
+                logDebug(`Poll #${pollCount} - UID RECEIVED: ${data.uid}`, 'success');
+                document.getElementById('uidInput').value = data.uid;
+                document.getElementById('scanIndicator').classList.remove('hidden');
+                
+                // Play success sound (optional)
+                try {
+                    const audio = new Audio('data:audio/wav;base64,UklGRnoGAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQoGAACBhYqFbF1fdJivrJBhNjVgodDbq2EcBj+a2/LDciUFLIHO8tiJNwgZaLvt559NEAxQp+PwtmMcBjiR1/LMeSwFJHfH8N2QQAoUXrTp66hVFApGn+DyvmwhBTGH0fPTgjMGHm7A7+OZSA0PVqzn77BdGAg+ltryxnMpBSh+zPLaizsIGGS57OihUBELTKXh8bllHAU2kdb0z4A1Bx1uv+/mnEsMEFes5++wXhgIPpbY88p0KwUniM3y3Ig5CBhku+zpoE8RC0yl4fK6ZR0FN5LX9dCBNgcdbb/w6aFKDBBXq+XusWAZCT+X2/PKdywFKIjN8tyJOQgXZLvs6qJRERNNpuD0vmwhBjiR1PTNfTMGHG286Oq1VxcJQJjb88p1LAUniM3z34s5CBtlu+v5p1ATFFCM4PO8aB4FNJDVa88xIgUn');
+                    audio.play().catch(() => {});
+                } catch (e) {
+                    logDebug('Could not play sound', 'warn');
+                }
+                
+                // Stop polling after successful scan
+                setTimeout(() => {
+                    document.getElementById('scanIndicator').classList.add('hidden');
+                }, 3000);
+                
+                logDebug('UID captured successfully!', 'success');
+            } else {
+                // No UID yet - this is normal
+                if (pollCount % 5 === 0) {  // Log every 5th poll to reduce spam
+                    logDebug(`Poll #${pollCount} - Waiting for card scan...`, 'info');
+                }
+            }
+        } catch (error) {
+            logDebug(`Poll #${pollCount} - Network error: ${error.message}`, 'error');
+        }
+    }, 1000); // Poll every second
+}
+
+// Clean up on page unload
+window.addEventListener('beforeunload', () => {
+    if (registrationModeActive) {
+        clearInterval(pollingInterval);
+        // Optionally disable registration mode on server
+        fetch('/api/disable-registration/', { 
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': getCookie('csrftoken')
+            }
+        });
+    }
+});
+
+// Log page load
+logDebug('Page loaded successfully', 'success');
+logDebug('Ready to enable registration mode', 'info');
+</script>
+
+{% endblock %}

@@ -1,0 +1,168 @@
+{% extends 'base.html' %}
+
+{% block title %}ESP32 Devices - RFID Access Control{% endblock %}
+{% block page_title %}ESP32 Devices{% endblock %}
+{% block page_subtitle %}Manage ESP32 devices and room assignments{% endblock %}
+
+{% block content %}
+<div class="bg-white rounded-3xl shadow-xl p-8 border border-gray-100">
+    
+    <!-- Header with Add Button -->
+    <div class="flex justify-between items-center mb-8">
+        <div>
+            <h3 class="text-2xl font-bold text-gray-800 flex items-center gap-3">
+                <div class="w-12 h-12 bg-gradient-to-br from-purple-500 to-indigo-600 rounded-2xl flex items-center justify-center shadow-lg">
+                    <i class="bi bi-cpu-fill text-white text-2xl"></i>
+                </div>
+                Registered ESP32 Devices
+            </h3>
+            <p class="text-sm text-gray-600 mt-2">Total devices: <span class="font-bold">{{ devices|length }}</span></p>
+        </div>
+        <a href="{% url 'esp32_create' %}" 
+           class="flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-2xl hover:scale-105 hover:shadow-xl transition-all duration-200 font-semibold">
+            <i class="bi bi-plus-circle-fill text-xl"></i>
+            Register New ESP32
+        </a>
+    </div>
+
+    <!-- Device Cards Grid -->
+    <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+        {% for device in devices %}
+        <div class="bg-gradient-to-br from-white to-gray-50 rounded-2xl shadow-lg border border-gray-200 hover:shadow-2xl hover:scale-105 transition-all duration-300 overflow-hidden">
+            
+            <!-- Status Header -->
+            <div class="px-6 py-4 border-b border-gray-200 {% if device.is_online %}bg-gradient-to-r from-green-50 to-emerald-50{% else %}bg-gradient-to-r from-gray-50 to-gray-100{% endif %}">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-3">
+                        <div class="relative">
+                            <div class="w-12 h-12 bg-gradient-to-br from-purple-600 to-indigo-700 rounded-xl flex items-center justify-center shadow-lg">
+                                <i class="bi bi-cpu-fill text-white text-xl"></i>
+                            </div>
+                            {% if device.is_online %}
+                            <span class="absolute -top-1 -right-1 w-4 h-4 bg-green-500 rounded-full border-2 border-white animate-pulse"></span>
+                            {% endif %}
+                        </div>
+                        <div>
+                            <h4 class="font-bold text-gray-800">{{ device.device_name }}</h4>
+                            <p class="text-xs text-gray-500">ID: {{ device.device_id }}</p>
+                        </div>
+                    </div>
+                    <div class="flex flex-col items-end gap-1">
+                        {% if device.is_online %}
+                        <span class="px-3 py-1 bg-green-500 text-white text-xs font-bold rounded-full shadow-lg">
+                            <i class="bi bi-wifi"></i> Online
+                        </span>
+                        {% else %}
+                        <span class="px-3 py-1 bg-gray-400 text-white text-xs font-bold rounded-full">
+                            <i class="bi bi-wifi-off"></i> Offline
+                        </span>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+
+            <!-- Device Info -->
+            <div class="p-6 space-y-4">
+                
+                <!-- Assigned Room -->
+                <div class="flex items-start gap-3">
+                    <div class="w-10 h-10 bg-blue-100 rounded-xl flex items-center justify-center flex-shrink-0">
+                        <i class="bi bi-door-open-fill text-blue-600 text-xl"></i>
+                    </div>
+                    <div class="flex-1">
+                        <p class="text-xs text-gray-500 font-medium">Assigned Room</p>
+                        {% if device.room %}
+                        <p class="font-bold text-gray-800">{{ device.room.room_number }}</p>
+                        <p class="text-sm text-gray-600">{{ device.room.room_name }}</p>
+                        {% else %}
+                        <p class="text-sm text-orange-600 font-semibold italic">Not Assigned</p>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <!-- MAC Address -->
+                {% if device.mac_address %}
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 bg-purple-100 rounded-xl flex items-center justify-center flex-shrink-0">
+                        <i class="bi bi-hdd-network-fill text-purple-600 text-xl"></i>
+                    </div>
+                    <div>
+                        <p class="text-xs text-gray-500 font-medium">MAC Address</p>
+                        <p class="text-sm font-mono text-gray-700">{{ device.mac_address }}</p>
+                    </div>
+                </div>
+                {% endif %}
+
+                <!-- IP Address -->
+                {% if device.ip_address %}
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 bg-green-100 rounded-xl flex items-center justify-center flex-shrink-0">
+                        <i class="bi bi-router-fill text-green-600 text-xl"></i>
+                    </div>
+                    <div>
+                        <p class="text-xs text-gray-500 font-medium">IP Address</p>
+                        <p class="text-sm font-mono text-gray-700">{{ device.ip_address }}</p>
+                    </div>
+                </div>
+                {% endif %}
+
+                <!-- Last Seen -->
+                {% if device.last_seen %}
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 bg-indigo-100 rounded-xl flex items-center justify-center flex-shrink-0">
+                        <i class="bi bi-clock-history text-indigo-600 text-xl"></i>
+                    </div>
+                    <div>
+                        <p class="text-xs text-gray-500 font-medium">Last Seen</p>
+                        <p class="text-sm text-gray-700">{{ device.last_seen|timesince }} ago</p>
+                    </div>
+                </div>
+                {% endif %}
+
+                <!-- Status -->
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 {% if device.is_active %}bg-green-100{% else %}bg-red-100{% endif %} rounded-xl flex items-center justify-center flex-shrink-0">
+                        <i class="bi bi-{% if device.is_active %}check-circle-fill{% else %}x-circle-fill{% endif %} {% if device.is_active %}text-green-600{% else %}text-red-600{% endif %} text-xl"></i>
+                    </div>
+                    <div>
+                        <p class="text-xs text-gray-500 font-medium">Status</p>
+                        <p class="text-sm font-semibold {% if device.is_active %}text-green-600{% else %}text-red-600{% endif %}">
+                            {% if device.is_active %}Active{% else %}Inactive{% endif %}
+                        </p>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="px-6 py-4 bg-gray-50 border-t border-gray-200 flex gap-2">
+                <a href="{% url 'esp32_edit' device.pk %}" 
+                   class="flex-1 flex items-center justify-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-xl hover:bg-blue-700 hover:scale-105 transition-all duration-200 font-semibold">
+                    <i class="bi bi-pencil-fill"></i>
+                    Edit
+                </a>
+                <a href="{% url 'esp32_delete' device.pk %}" 
+                   class="flex-1 flex items-center justify-center gap-2 px-4 py-2 bg-red-600 text-white rounded-xl hover:bg-red-700 hover:scale-105 transition-all duration-200 font-semibold">
+                    <i class="bi bi-trash-fill"></i>
+                    Delete
+                </a>
+            </div>
+        </div>
+        {% empty %}
+        <div class="col-span-full text-center py-16">
+            <div class="w-24 h-24 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-6">
+                <i class="bi bi-cpu text-gray-400 text-5xl"></i>
+            </div>
+            <h4 class="text-xl font-bold text-gray-700 mb-2">No ESP32 Devices Registered</h4>
+            <p class="text-gray-500 mb-6">Start by registering your first ESP32 device</p>
+            <a href="{% url 'esp32_create' %}" 
+               class="inline-flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-2xl hover:scale-105 hover:shadow-xl transition-all duration-200 font-semibold">
+                <i class="bi bi-plus-circle-fill text-xl"></i>
+                Register First Device
+            </a>
+        </div>
+        {% endfor %}
+    </div>
+
+</div>
+{% endblock %}

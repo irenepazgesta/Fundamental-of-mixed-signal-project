@@ -1,0 +1,151 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - RFID Access Control{% endblock %}
+
+{% block content %}
+<div class="px-6 py-6">
+
+    <h1 class="text-2xl font-semibold mb-6">Dashboard</h1>
+
+    <!-- Stats Row -->
+    <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-6">
+
+        <div class="bg-white p-5 rounded-xl shadow hover:shadow-lg transition">
+            <div class="flex justify-between items-center">
+                <div>
+                    <p class="text-gray-500 text-sm">Total Faculty</p>
+                    <p class="text-3xl font-bold">{{ total_faculty }}</p>
+                </div>
+                <div class="w-12 h-12 bg-blue-100 text-blue-600 rounded-lg flex items-center justify-center text-2xl">
+                    <i class="bi bi-people-fill"></i>
+                </div>
+            </div>
+        </div>
+
+        <div class="bg-white p-5 rounded-xl shadow hover:shadow-lg transition">
+            <div class="flex justify-between items-center">
+                <div>
+                    <p class="text-gray-500 text-sm">Total Rooms</p>
+                    <p class="text-3xl font-bold">{{ total_rooms }}</p>
+                </div>
+                <div class="w-12 h-12 bg-green-100 text-green-600 rounded-lg flex items-center justify-center text-2xl">
+                    <i class="bi bi-door-open-fill"></i>
+                </div>
+            </div>
+        </div>
+
+        <div class="bg-white p-5 rounded-xl shadow hover:shadow-lg transition">
+            <div class="flex justify-between items-center">
+                <div>
+                    <p class="text-gray-500 text-sm">Access Granted Today</p>
+                    <p class="text-3xl font-bold text-green-600">{{ granted_today }}</p>
+                </div>
+                <div class="w-12 h-12 bg-green-100 text-green-600 rounded-lg flex items-center justify-center text-2xl">
+                    <i class="bi bi-check-circle-fill"></i>
+                </div>
+            </div>
+        </div>
+
+        <div class="bg-white p-5 rounded-xl shadow hover:shadow-lg transition">
+            <div class="flex justify-between items-center">
+                <div>
+                    <p class="text-gray-500 text-sm">Access Denied Today</p>
+                    <p class="text-3xl font-bold text-red-600">{{ denied_today }}</p>
+                </div>
+                <div class="w-12 h-12 bg-red-100 text-red-600 rounded-lg flex items-center justify-center text-2xl">
+                    <i class="bi bi-x-circle-fill"></i>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Tables Row -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+
+        <!-- Recent Logs -->
+        <div class="bg-white rounded-xl shadow">
+            <div class="border-b px-5 py-4">
+                <h5 class="font-semibold flex items-center gap-2">
+                    <i class="bi bi-clock-history"></i> Recent Access Logs
+                </h5>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left">
+                    <thead class="bg-gray-100 text-gray-700 text-sm">
+                        <tr>
+                            <th class="p-3">Time</th>
+                            <th class="p-3">Faculty</th>
+                            <th class="p-3">Room</th>
+                            <th class="p-3">Status</th>
+                        </tr>
+                    </thead>
+                    <tbody class="text-sm">
+                        {% for log in recent_logs %}
+                        <tr class="border-b hover:bg-gray-50">
+                            <td class="p-3">{{ log.timestamp|date:"H:i" }}</td>
+                            <td class="p-3">
+                                {% if log.rfid_card %}
+                                    {{ log.rfid_card.faculty.full_name }}
+                                {% else %}
+                                    {{ log.uid }}
+                                {% endif %}
+                            </td>
+                            <td class="p-3">{{ log.room.room_number|default:"N/A" }}</td>
+                            <td class="p-3">
+                                {% if log.access_granted %}
+                                    <span class="px-3 py-1 bg-green-100 text-green-700 rounded-full text-xs">Granted</span>
+                                {% else %}
+                                    <span class="px-3 py-1 bg-red-100 text-red-700 rounded-full text-xs">Denied</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="4" class="p-4 text-center text-gray-400">No access logs today</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Active Schedules -->
+        <div class="bg-white rounded-xl shadow">
+            <div class="border-b px-5 py-4">
+                <h5 class="font-semibold flex items-center gap-2">
+                    <i class="bi bi-calendar-check"></i> Active Schedules Today
+                </h5>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left">
+                    <thead class="bg-gray-100 text-gray-700 text-sm">
+                        <tr>
+                            <th class="p-3">Time</th>
+                            <th class="p-3">Faculty</th>
+                            <th class="p-3">Room</th>
+                            <th class="p-3">Subject</th>
+                        </tr>
+                    </thead>
+                    <tbody class="text-sm">
+                        {% for schedule in active_schedules %}
+                        <tr class="border-b hover:bg-gray-50">
+                            <td class="p-3">{{ schedule.start_time|date:"H:i" }} - {{ schedule.end_time|date:"H:i" }}</td>
+                            <td class="p-3">{{ schedule.rfid_card.faculty.full_name }}</td>
+                            <td class="p-3">{{ schedule.room.room_number }}</td>
+                            <td class="p-3">{{ schedule.subject|default:"—" }}</td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="4" class="p-4 text-center text-gray-400">No schedules today</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+    </div>
+
+</div>
+{% endblock %}

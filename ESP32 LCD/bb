@@ -1,0 +1,833 @@
+/*
+ * ESP32-S3 RFID Access Control System - WiFi Setup Mode
+ * Features:
+ * - Captive Portal for WiFi configuration
+ * - Credentials stored in EEPROM
+ * - Automatic WiFi connection on restart
+ * - Fallback to AP mode if connection fails
+ */
+
+#include <Arduino.h>
+#include <WiFi.h>
+#include <WebServer.h>
+#include <DNSServer.h>
+#include <HTTPClient.h>
+#include <SPI.h>
+#include <MFRC522.h>
+#include <ArduinoJson.h>
+#include <Preferences.h>
+
+// ========== DEVICE CONFIGURATION - CHANGE FOR EACH ESP32 ==========
+const char* DEVICE_ID = "ESP32-004";  // ⚠️ UNIQUE ID - Change for each device!
+const char* DEVICE_NAME = "EB 205 CONTROLLER";  // Descriptive name
+
+// ========== AP Mode Configuration ==========
+const char* AP_SSID_PREFIX = "ESP32-Setup-";  // Will append last 4 chars of MAC
+const char* AP_PASSWORD = "12345678";  // AP password (min 8 chars)
+const IPAddress AP_IP(192, 168, 4, 1);
+const IPAddress AP_GATEWAY(192, 168, 4, 1);
+const IPAddress AP_SUBNET(255, 255, 255, 0);
+
+// ========== Server Configuration ==========
+String serverUrl = "";  // Will be set after WiFi connects
+String reportUrl = "";
+String checkModeUrl = "";
+const char* SERVER_IP = "10.103.19.96";  // Default server IP
+const int SERVER_PORT = 8000;
+
+// ========== Pin Configuration ==========
+#define RST_PIN     9
+#define SS_PIN      10
+#define MOSI_PIN    11
+#define SCK_PIN     12
+#define MISO_PIN    13
+#define RELAY_PIN   4
+#define SETUP_BUTTON_PIN  0  // Boot button for reset
+
+// ========== System Settings ==========
+#define DOOR_UNLOCK_TIME 5000
+#define MODE_CHECK_INTERVAL 2000
+#define HEARTBEAT_INTERVAL 5000
+#define WIFI_TIMEOUT 15000
+#define WIFI_RETRY_INTERVAL 30000
+#define SCAN_COOLDOWN 2000
+#define SETUP_MODE_TIMEOUT 300000  // 5 minutes in AP mode
+
+// ========== Global Variables ==========
+MFRC522 mfrc522(SS_PIN, RST_PIN);
+Preferences preferences;
+WebServer webServer(80);
+DNSServer dnsServer;
+
+// WiFi credentials
+String saved_ssid = "";
+String saved_password = "";
+String saved_server_ip = "";
+
+// System state
+enum SystemMode {
+  MODE_SETUP,      // AP mode for WiFi setup
+  MODE_CONNECTING, // Trying to connect to WiFi
+  MODE_NORMAL      // Normal operation
+};
+
+SystemMode currentMode = MODE_SETUP;
+bool registrationMode = false;
+unsigned long lastModeCheck = 0;
+unsigned long lastHeartbeat = 0;
+unsigned long lastWiFiRetry = 0;
+unsigned long setupModeStartTime = 0;
+String lastUID = "";
+int totalScans = 0;
+int accessGranted = 0;
+int accessDenied = 0;
+unsigned long systemStartTime = 0;
+bool wifiConnected = false;
+String lastScannedUID = "";
+unsigned long lastScanTime = 0;
+String assignedRoom = "Not loaded";
+
+// ========== Function Declarations ==========
+void startSetupMode();
+void startNormalMode();
+bool loadWiFiCredentials();
+void saveWiFiCredentials(String ssid, String password, String server_ip);
+void clearWiFiCredentials();
+void connectWiFi();
+void handleRoot();
+void handleScan();
+void handleSave();
+void handleReset();
+void handleStatus();
+String getCardUID();
+void handleAccessCheck(String uid);
+void handleRegistration(String uid);
+void unlockDoor();
+void blinkRelay(int times);
+void handleSerialCommand(String command);
+void checkRegistrationModeFromServer();
+void printStatus();
+void printHelp();
+void showHeartbeat();
+String getUptime();
+void showDeviceInfo();
+String getSetupHTML();
+String getStatusHTML();
+
+// ========== Setup ==========
+void setup() {
+  Serial.begin(115200);
+  delay(1000);
+  
+  systemStartTime = millis();
+  
+  Serial.println("\n\n=================================");
+  Serial.println("ESP32 RFID Access Control v5.0");
+  Serial.println("WiFi Setup Mode Support");
+  Serial.println("=================================\n");
+  
+  // Show Device Info
+  showDeviceInfo();
+  
+  // Initialize Preferences (EEPROM)
+  preferences.begin("wifi-config", false);
+  
+  // Initialize Relay
+  digitalWrite(RELAY_PIN, HIGH);
+  pinMode(RELAY_PIN, OUTPUT);
+  digitalWrite(RELAY_PIN, HIGH);
+  delay(100);
+  Serial.println("[OK] Relay initialized (Door LOCKED)");
+  
+  // Initialize setup button
+  pinMode(SETUP_BUTTON_PIN, INPUT_PULLUP);
+  
+  // Initialize SPI & RFID
+  SPI.begin(SCK_PIN, MISO_PIN, MOSI_PIN, SS_PIN);
+  mfrc522.PCD_Init();
+  delay(100);
+  
+  byte version = mfrc522.PCD_ReadRegister(mfrc522.VersionReg);
+  if (version == 0x00 || version == 0xFF) {
+    Serial.println("[ERROR] RFID reader not detected!");
+  } else {
+    Serial.print("[OK] RFID reader initialized (v0x");
+    Serial.print(version, HEX);
+    Serial.println(")");
+  }
+  
+  // Check if button is pressed during boot (force setup mode)
+  if (digitalRead(SETUP_BUTTON_PIN) == LOW) {
+    Serial.println("\n[!] SETUP BUTTON PRESSED - Entering Setup Mode");
+    delay(2000);  // Debounce
+    startSetupMode();
+  } 
+  // Try to load saved credentials
+  else if (loadWiFiCredentials()) {
+    Serial.println("\n[*] Found saved WiFi credentials");
+    Serial.println("    SSID: " + saved_ssid);
+    Serial.println("    Server: " + saved_server_ip);
+    currentMode = MODE_CONNECTING;
+    connectWiFi();
+    
+    if (wifiConnected) {
+      startNormalMode();
+    } else {
+      Serial.println("\n[!] Failed to connect - Starting Setup Mode");
+      startSetupMode();
+    }
+  } 
+  // No credentials - start setup mode
+  else {
+    Serial.println("\n[!] No WiFi credentials found - Starting Setup Mode");
+    startSetupMode();
+  }
+  
+  Serial.println("\n=================================");
+  Serial.println("SYSTEM READY!");
+  Serial.println("=================================");
+  Serial.println("Device ID: " + String(DEVICE_ID));
+  Serial.println("Mode: " + String(currentMode == MODE_SETUP ? "SETUP" : "NORMAL"));
+  Serial.println("WiFi: " + String(wifiConnected ? "Connected" : "Setup Mode"));
+  Serial.println("Type 'help' for commands\n");
+  
+  lastHeartbeat = millis();
+  lastModeCheck = millis();
+  lastWiFiRetry = millis();
+}
+
+// ========== WiFi Credentials Management ==========
+bool loadWiFiCredentials() {
+  saved_ssid = preferences.getString("ssid", "");
+  saved_password = preferences.getString("password", "");
+  saved_server_ip = preferences.getString("server_ip", SERVER_IP);
+  
+  if (saved_ssid.length() > 0) {
+    // Update server URLs
+    serverUrl = "http://" + saved_server_ip + ":" + String(SERVER_PORT) + "/api/check-access/";
+    reportUrl = "http://" + saved_server_ip + ":" + String(SERVER_PORT) + "/api/report-scanned-uid/";
+    checkModeUrl = "http://" + saved_server_ip + ":" + String(SERVER_PORT) + "/api/check-registration-mode/";
+    return true;
+  }
+  return false;
+}
+
+void saveWiFiCredentials(String ssid, String password, String server_ip) {
+  preferences.putString("ssid", ssid);
+  preferences.putString("password", password);
+  preferences.putString("server_ip", server_ip);
+  
+  Serial.println("\n[OK] WiFi credentials saved!");
+  Serial.println("    SSID: " + ssid);
+  Serial.println("    Server: " + server_ip);
+}
+
+void clearWiFiCredentials() {
+  preferences.clear();
+  Serial.println("\n[OK] WiFi credentials cleared!");
+}
+
+// ========== Setup Mode (AP) ==========
+void startSetupMode() {
+  currentMode = MODE_SETUP;
+  setupModeStartTime = millis();
+  
+  // Create unique AP name using MAC address
+  String mac = WiFi.macAddress();
+  mac.replace(":", "");
+  String apSSID = String(AP_SSID_PREFIX) + mac.substring(8);
+  
+  Serial.println("\n╔════════════════════════════════════╗");
+  Serial.println("║     SETUP MODE ACTIVATED          ║");
+  Serial.println("╠════════════════════════════════════╣");
+  Serial.print("║ AP Name: ");
+  Serial.println(apSSID + String(28 - apSSID.length(), ' ') + "║");
+  Serial.print("║ Password: ");
+  Serial.println(String(AP_PASSWORD) + String(27 - strlen(AP_PASSWORD), ' ') + "║");
+  Serial.println("║ IP: 192.168.4.1                   ║");
+  Serial.println("╚════════════════════════════════════╝\n");
+  
+  // Start AP
+  WiFi.mode(WIFI_AP);
+  WiFi.softAPConfig(AP_IP, AP_GATEWAY, AP_SUBNET);
+  WiFi.softAP(apSSID.c_str(), AP_PASSWORD);
+  
+  Serial.println("[OK] Access Point started");
+  Serial.print("    IP: ");
+  Serial.println(WiFi.softAPIP());
+  
+  // Start DNS server for captive portal
+  dnsServer.start(53, "*", AP_IP);
+  Serial.println("[OK] DNS Server started (Captive Portal)");
+  
+  // Setup web server routes
+  webServer.on("/", handleRoot);
+  webServer.on("/scan", handleScan);
+  webServer.on("/save", HTTP_POST, handleSave);
+  webServer.on("/reset", handleReset);
+  webServer.on("/status", handleStatus);
+  webServer.onNotFound(handleRoot);  // Redirect all to root
+  
+  webServer.begin();
+  Serial.println("[OK] Web Server started");
+  Serial.println("\n[*] Connect to WiFi: " + apSSID);
+  Serial.println("[*] Password: " + String(AP_PASSWORD));
+  Serial.println("[*] Open browser - Setup page will auto-open\n");
+  
+  // Blink relay to indicate setup mode
+  for (int i = 0; i < 5; i++) {
+    digitalWrite(RELAY_PIN, LOW);
+    delay(100);
+    digitalWrite(RELAY_PIN, HIGH);
+    delay(100);
+  }
+}
+
+// ========== Normal Mode ==========
+void startNormalMode() {
+  currentMode = MODE_NORMAL;
+  Serial.println("\n[OK] Normal mode activated");
+}
+
+// ========== Device Info Display ==========
+void showDeviceInfo() {
+  Serial.println("╔════════════════════════════════════╗");
+  Serial.println("║       DEVICE INFORMATION          ║");
+  Serial.println("╠════════════════════════════════════╣");
+  Serial.print("║ Device ID:   ");
+  Serial.println(String(DEVICE_ID) + String(30 - strlen(DEVICE_ID), ' ') + "║");
+  Serial.print("║ Device Name: ");
+  Serial.println(String(DEVICE_NAME) + String(30 - strlen(DEVICE_NAME), ' ') + "║");
+  
+  String mac = WiFi.macAddress();
+  Serial.print("║ MAC Address: ");
+  Serial.println(mac + String(30 - mac.length(), ' ') + "║");
+  Serial.println("╚════════════════════════════════════╝\n");
+}
+
+// ========== WiFi Connection ==========
+void connectWiFi() {
+  Serial.print("\n[*] Connecting to WiFi: ");
+  Serial.println(saved_ssid);
+  
+  WiFi.mode(WIFI_STA);
+  WiFi.begin(saved_ssid.c_str(), saved_password.c_str());
+  
+  unsigned long startAttempt = millis();
+  
+  while (WiFi.status() != WL_CONNECTED && 
+         millis() - startAttempt < WIFI_TIMEOUT) {
+    delay(100);
+    Serial.print(".");
+  }
+  
+  Serial.println();
+  
+  if (WiFi.status() == WL_CONNECTED) {
+    wifiConnected = true;
+    Serial.println("[OK] WiFi connected!");
+    Serial.print("    IP: ");
+    Serial.println(WiFi.localIP());
+    Serial.print("    Signal: ");
+    Serial.print(WiFi.RSSI());
+    Serial.println(" dBm");
+  } else {
+    wifiConnected = false;
+    Serial.println("[!] WiFi connection failed");
+  }
+}
+
+// ========== Web Server Handlers ==========
+void handleRoot() {
+  webServer.send(200, "text/html", getSetupHTML());
+}
+
+void handleScan() {
+  Serial.println("[*] Scanning for WiFi networks...");
+  
+  int n = WiFi.scanNetworks();
+  String json = "[";
+  
+  for (int i = 0; i < n; i++) {
+    if (i > 0) json += ",";
+    json += "{";
+    json += "\"ssid\":\"" + WiFi.SSID(i) + "\",";
+    json += "\"rssi\":" + String(WiFi.RSSI(i)) + ",";
+    json += "\"secure\":" + String(WiFi.encryptionType(i) != WIFI_AUTH_OPEN);
+    json += "}";
+  }
+  json += "]";
+  
+  Serial.println("[OK] Found " + String(n) + " networks");
+  webServer.send(200, "application/json", json);
+}
+
+void handleSave() {
+  if (!webServer.hasArg("ssid") || !webServer.hasArg("password")) {
+    webServer.send(400, "text/plain", "Missing parameters");
+    return;
+  }
+  
+  String ssid = webServer.arg("ssid");
+  String password = webServer.arg("password");
+  String server_ip = webServer.hasArg("server_ip") ? webServer.arg("server_ip") : SERVER_IP;
+  
+  Serial.println("\n[*] Received WiFi credentials:");
+  Serial.println("    SSID: " + ssid);
+  Serial.println("    Password: " + String(password.length()) + " chars");
+  Serial.println("    Server: " + server_ip);
+  
+  // Save credentials
+  saveWiFiCredentials(ssid, password, server_ip);
+  saved_ssid = ssid;
+  saved_password = password;
+  saved_server_ip = server_ip;
+  
+  // Update server URLs
+  serverUrl = "http://" + server_ip + ":" + String(SERVER_PORT) + "/api/check-access/";
+  reportUrl = "http://" + server_ip + ":" + String(SERVER_PORT) + "/api/report-scanned-uid/";
+  checkModeUrl = "http://" + server_ip + ":" + String(SERVER_PORT) + "/api/check-registration-mode/";
+  
+  webServer.send(200, "text/plain", "OK");
+  
+  Serial.println("\n[*] Restarting in 3 seconds...");
+  delay(3000);
+  ESP.restart();
+}
+
+void handleReset() {
+  clearWiFiCredentials();
+  webServer.send(200, "text/plain", "Credentials cleared. Restarting...");
+  delay(2000);
+  ESP.restart();
+}
+
+void handleStatus() {
+  webServer.send(200, "text/html", getStatusHTML());
+}
+
+// ========== Main Loop ==========
+void loop() {
+  unsigned long currentMillis = millis();
+  
+  // Handle Setup Mode
+  if (currentMode == MODE_SETUP) {
+    dnsServer.processNextRequest();
+    webServer.handleClient();
+    
+    // Auto-exit setup mode after timeout
+    if (currentMillis - setupModeStartTime > SETUP_MODE_TIMEOUT) {
+      Serial.println("\n[!] Setup mode timeout - restarting");
+      ESP.restart();
+    }
+    
+    // Check serial commands
+    if (Serial.available()) {
+      String cmd = Serial.readStringUntil('\n');
+      cmd.trim();
+      if (cmd.length() > 0) {
+        handleSerialCommand(cmd);
+      }
+    }
+    
+    delay(10);
+    return;
+  }
+  
+  // Normal Mode Operation (existing code)
+  if (currentMillis - lastHeartbeat > HEARTBEAT_INTERVAL) {
+    showHeartbeat();
+    lastHeartbeat = currentMillis;
+  }
+  
+  if (!wifiConnected && currentMillis - lastWiFiRetry > WIFI_RETRY_INTERVAL) {
+    Serial.println("\n[*] Retrying WiFi...");
+    connectWiFi();
+    lastWiFiRetry = currentMillis;
+  }
+  
+  if (wifiConnected && currentMillis - lastModeCheck > MODE_CHECK_INTERVAL) {
+    checkRegistrationModeFromServer();
+    lastModeCheck = currentMillis;
+  }
+  
+  if (Serial.available()) {
+    String cmd = Serial.readStringUntil('\n');
+    cmd.trim();
+    if (cmd.length() > 0) {
+      handleSerialCommand(cmd);
+    }
+  }
+  
+  if (wifiConnected && WiFi.status() != WL_CONNECTED) {
+    Serial.println("\n[!] WiFi lost");
+    wifiConnected = false;
+    lastWiFiRetry = currentMillis;
+  } else if (!wifiConnected && WiFi.status() == WL_CONNECTED) {
+    Serial.println("\n[+] WiFi reconnected!");
+    wifiConnected = true;
+  }
+  
+  // Look for RFID cards
+  if (!mfrc522.PICC_IsNewCardPresent() || !mfrc522.PICC_ReadCardSerial()) {
+    delay(50);
+    return;
+  }
+  
+  String uid = getCardUID();
+  
+  if (uid == lastScannedUID && (currentMillis - lastScanTime) < SCAN_COOLDOWN) {
+    mfrc522.PICC_HaltA();
+    mfrc522.PCD_StopCrypto1();
+    delay(100);
+    return;
+  }
+  
+  Serial.println();
+  totalScans++;
+  lastScannedUID = uid;
+  lastScanTime = currentMillis;
+  
+  Serial.println("=================================");
+  Serial.println("CARD DETECTED");
+  Serial.println("=================================");
+  Serial.print("Device ID: ");
+  Serial.println(DEVICE_ID);
+  Serial.print("UID: ");
+  Serial.println(uid);
+  Serial.print("Scan #");
+  Serial.println(totalScans);
+  Serial.print("Mode: ");
+  Serial.println(registrationMode ? "REGISTRATION" : "ACCESS");
+  Serial.println();
+  
+  if (registrationMode) {
+    handleRegistration(uid);
+  } else {
+    handleAccessCheck(uid);
+  }
+  
+  mfrc522.PICC_HaltA();
+  mfrc522.PCD_StopCrypto1();
+  
+  Serial.println("---------------------------------\n");
+  delay(100);
+}
+
+// ========== RFID & Access Control Functions (keep existing) ==========
+String getCardUID() {
+  String uid = "";
+  for (byte i = 0; i < mfrc522.uid.size; i++) {
+    if (mfrc522.uid.uidByte[i] < 0x10) uid += "0";
+    uid += String(mfrc522.uid.uidByte[i], HEX);
+  }
+  uid.toUpperCase();
+  return uid;
+}
+
+void checkRegistrationModeFromServer() {
+  if (!wifiConnected) return;
+  
+  HTTPClient http;
+  http.begin(checkModeUrl.c_str());
+  http.setTimeout(5000);
+  http.addHeader("Connection", "close");
+  
+  int code = http.GET();
+  
+  if (code == 200) {
+    String response = http.getString();
+    StaticJsonDocument<128> doc;
+    DeserializationError error = deserializeJson(doc, response);
+    
+    if (!error) {
+      bool serverMode = doc["registration_mode"];
+      
+      if (serverMode != registrationMode) {
+        registrationMode = serverMode;
+        Serial.println();
+        Serial.println("=================================");
+        if (registrationMode) {
+          Serial.println("+ REGISTRATION MODE ENABLED");
+        } else {
+          Serial.println("+ NORMAL MODE");
+        }
+        Serial.println("=================================\n");
+      }
+    }
+  }
+  
+  http.end();
+}
+
+void handleAccessCheck(String uid) {
+  if (!wifiConnected) {
+    Serial.println("[X] No WiFi - ACCESS DENIED");
+    blinkRelay(3);
+    accessDenied++;
+    return;
+  }
+  
+  Serial.println("[*] Checking access...");
+  
+  HTTPClient http;
+  http.begin(serverUrl.c_str());
+  http.addHeader("Content-Type", "application/json");
+  http.setTimeout(8000);
+  
+  StaticJsonDocument<200> doc;
+  doc["uid"] = uid;
+  doc["device_id"] = DEVICE_ID;
+  String payload;
+  serializeJson(doc, payload);
+  
+  int code = http.POST(payload);
+  
+  if (code == 200) {
+    String response = http.getString();
+    StaticJsonDocument<512> respDoc;
+    DeserializationError error = deserializeJson(respDoc, response);
+    
+    if (!error) {
+      bool access = respDoc["access"];
+      const char* message = respDoc["message"];
+      const char* name = respDoc["name"] | "Unknown";
+      const char* room = respDoc["room"] | "";
+      
+      Serial.println();
+      
+      if (access) {
+        Serial.println("✓ ACCESS GRANTED");
+        Serial.print("  Name: ");
+        Serial.println(name);
+        Serial.print("  Room: ");
+        Serial.println(room);
+        
+        unlockDoor();
+        accessGranted++;
+      } else {
+        Serial.println("✗ ACCESS DENIED");
+        Serial.print("  Reason: ");
+        Serial.println(message);
+        
+        blinkRelay(2);
+        accessDenied++;
+      }
+    }
+  }
+  
+  http.end();
+}
+
+void handleRegistration(String uid) {
+  Serial.println("REGISTRATION MODE");
+  Serial.println("-----------------");
+  Serial.print("UID: ");
+  Serial.println(uid);
+  
+  if (wifiConnected) {
+    HTTPClient http;
+    http.begin(reportUrl.c_str());
+    http.addHeader("Content-Type", "application/json");
+    
+    StaticJsonDocument<200> doc;
+    doc["uid"] = uid;
+    String payload;
+    serializeJson(doc, payload);
+    
+    int code = http.POST(payload);
+    
+    if (code == 200) {
+      Serial.println("[+] UID sent successfully!");
+    }
+    http.end();
+  }
+  
+  blinkRelay(3);
+}
+
+void unlockDoor() {
+  Serial.println("[*] UNLOCKING DOOR");
+  digitalWrite(RELAY_PIN, LOW);
+  
+  for (int i = 10; i > 0; i--) {
+    Serial.print("    ");
+    Serial.print(i);
+    Serial.println(" sec...");
+    delay(1000);
+  }
+  
+  digitalWrite(RELAY_PIN, HIGH);
+  Serial.println("[*] DOOR LOCKED");
+}
+
+void blinkRelay(int times) {
+  for (int i = 0; i < times; i++) {
+    digitalWrite(RELAY_PIN, LOW);
+    delay(150);
+    digitalWrite(RELAY_PIN, HIGH);
+    delay(300);
+  }
+}
+
+void handleSerialCommand(String cmd) {
+  cmd.toLowerCase();
+  
+  if (cmd == "setup") {
+    Serial.println("\n[*] Entering setup mode...");
+    ESP.restart();
+  } else if (cmd == "reset") {
+    clearWiFiCredentials();
+    Serial.println("\n[*] Restarting...");
+    delay(2000);
+    ESP.restart();
+  } else if (cmd == "status") {
+    printStatus();
+  } else if (cmd == "help") {
+    printHelp();
+  }
+}
+
+void printStatus() {
+  Serial.println("\n=================================");
+  Serial.println("SYSTEM STATUS");
+  Serial.println("=================================");
+  Serial.print("Device ID:    ");
+  Serial.println(DEVICE_ID);
+  Serial.print("Mode:         ");
+  Serial.println(currentMode == MODE_SETUP ? "SETUP" : "NORMAL");
+  Serial.print("WiFi SSID:    ");
+  Serial.println(saved_ssid);
+  Serial.print("WiFi Status:  ");
+  Serial.println(wifiConnected ? "Connected" : "Disconnected");
+  if (wifiConnected) {
+    Serial.print("IP Address:   ");
+    Serial.println(WiFi.localIP());
+  }
+  Serial.print("Server:       ");
+  Serial.println(saved_server_ip);
+  Serial.print("Uptime:       ");
+  Serial.println(getUptime());
+  Serial.println();
+}
+
+void printHelp() {
+  Serial.println("\n=================================");
+  Serial.println("AVAILABLE COMMANDS");
+  Serial.println("=================================");
+  Serial.println("  setup    - Enter WiFi setup mode");
+  Serial.println("  reset    - Clear WiFi credentials");
+  Serial.println("  status   - Show system status");
+  Serial.println("  help     - Show this help");
+  Serial.println();
+}
+
+void showHeartbeat() {
+  Serial.print("♥ ");
+  Serial.print(DEVICE_ID);
+  Serial.print(" | ");
+  Serial.print(getUptime());
+  Serial.print(" | WiFi:");
+  Serial.print(wifiConnected ? "OK" : "X");
+  Serial.print(" | Scans:");
+  Serial.print(totalScans);
+  Serial.print("     \r");
+}
+
+String getUptime() {
+  unsigned long uptime = (millis() - systemStartTime) / 1000;
+  unsigned long hours = uptime / 3600;
+  unsigned long minutes = (uptime % 3600) / 60;
+  unsigned long seconds = uptime % 60;
+  
+  char buffer[20];
+  sprintf(buffer, "%02lu:%02lu:%02lu", hours, minutes, seconds);
+  return String(buffer);
+}
+
+// ========== HTML Pages ==========
+String getSetupHTML() {
+  String html = R"(
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ESP32 WiFi Setup</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .container {
+      background: white;
+      border-radius: 20px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+      max-width: 500px;
+      width: 100%;
+      padding: 40px;
+    }
+    h1 {
+      color: #333;
+      margin-bottom: 10px;
+      font-size: 28px;
+    }
+    .subtitle {
+      color: #666;
+      margin-bottom: 30px;
+      font-size: 14px;
+    }
+    .device-info {
+      background: #f5f5f5;
+      padding: 15px;
+      border-radius: 10px;
+      margin-bottom: 25px;
+      font-size: 13px;
+    }
+    .device-info strong { color: #667eea; }
+    label {
+      display: block;
+      margin: 20px 0 8px;
+      color: #333;
+      font-weight: 600;
+      font-size: 14px;
+    }
+    input, select {
+      width: 100%;
+      padding: 12px 15px;
+      border: 2px solid #e0e0e0;
+      border-radius: 10px;
+      font-size: 15px;
+      transition: all 0.3s;
+    }
+    input:focus, select:focus {
+      outline: none;
+      border-color: #667eea;
+    }
+    button {
+      width: 100%;
+      padding: 15px;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      border: none;
+      border-radius: 10px;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+      margin-top: 25px;
+      transition: transform 0.2s;
+    }
+    button:hover { transform: translateY(-2px); }
+    button:active { transform: translateY(0); }
+    .btn-scan {
+      background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+      margin-top: 10px;
+    }
+    .btn-reset {
+      background: #e53e3

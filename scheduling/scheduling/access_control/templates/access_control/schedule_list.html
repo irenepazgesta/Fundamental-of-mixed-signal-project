@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+
+{% block page_title %}Schedule Management{% endblock %}
+{% block page_subtitle %}Manage faculty schedules and room assignments{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+    
+    <div class="flex justify-between items-center">
+        <div>
+            <h3 class="text-2xl font-bold text-gray-800">All Schedules</h3>
+            <p class="text-gray-600 mt-1">Total: {{ schedules.count }} schedules</p>
+        </div>
+        <a href="{% url 'schedule_create' %}" 
+           class="flex items-center space-x-2 px-6 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-xl hover:shadow-lg hover:scale-105 transition-all duration-200">
+            <i class="bi bi-plus-circle text-xl"></i>
+            <span class="font-semibold">Add Schedule</span>
+        </a>
+    </div>
+
+    <div class="bg-white rounded-2xl shadow-lg overflow-hidden">
+        <div class="overflow-x-auto">
+            <table class="w-full">
+                <thead class="bg-gradient-to-r from-blue-600 to-indigo-600 text-white">
+                    <tr>
+                        <th class="px-6 py-4 text-left font-semibold">Faculty</th>
+                        <th class="px-6 py-4 text-left font-semibold">Room</th>
+                        <th class="px-6 py-4 text-left font-semibold">Day</th>
+                        <th class="px-6 py-4 text-left font-semibold">Time</th>
+                        <th class="px-6 py-4 text-left font-semibold">Subject</th>
+                        <th class="px-6 py-4 text-left font-semibold">Actions</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                    {% for schedule in schedules %}
+                    <tr class="hover:bg-blue-50 transition-colors">
+                        <td class="px-6 py-4">
+                            <div class="flex items-center space-x-3">
+                                <div class="w-10 h-10 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-xl flex items-center justify-center text-white font-bold">
+                                    {{ schedule.rfid_card.faculty.full_name|first|upper }}
+                                </div>
+                                <div>
+                                    <p class="font-semibold text-gray-800">{{ schedule.rfid_card.faculty.full_name }}</p>
+                                    <p class="text-xs text-gray-500">{{ schedule.rfid_card.faculty.employee_id }}</p>
+                                </div>
+                            </div>
+                        </td>
+                        <td class="px-6 py-4">
+                            <span class="px-3 py-1 bg-blue-100 text-blue-700 rounded-lg font-semibold text-sm">
+                                {{ schedule.room.room_number }}
+                            </span>
+                        </td>
+                        <td class="px-6 py-4 font-medium text-gray-700">{{ schedule.day_of_week }}</td>
+                        <td class="px-6 py-4 text-sm text-gray-600">
+                            {{ schedule.start_time|date:"H:i" }} - {{ schedule.end_time|date:"H:i" }}
+                        </td>
+                        <td class="px-6 py-4 text-gray-700">{{ schedule.subject|default:"—" }}</td>
+                        <td class="px-6 py-4">
+                            <div class="flex space-x-2">
+                                <a href="{% url 'schedule_edit' schedule.pk %}" 
+                                   class="px-3 py-1 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition-colors text-sm">
+                                    <i class="bi bi-pencil"></i>
+                                </a>
+                                <a href="{% url 'schedule_delete' schedule.pk %}" 
+                                   class="px-3 py-1 bg-red-100 text-red-700 rounded-lg hover:bg-red-200 transition-colors text-sm">
+                                    <i class="bi bi-trash"></i>
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="6" class="px-6 py-12 text-center">
+                            <i class="bi bi-calendar3 text-6xl text-gray-300 mb-4"></i>
+                            <p class="text-gray-500 text-lg">No schedules found</p>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+{% endblock %}

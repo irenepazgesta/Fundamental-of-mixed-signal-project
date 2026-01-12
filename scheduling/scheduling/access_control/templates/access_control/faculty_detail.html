@@ -1,0 +1,173 @@
+{% extends "base.html" %}
+
+{% block page_title %}Faculty Details{% endblock %}
+{% block page_subtitle %}{{ faculty.full_name }}{% endblock %}
+
+{% block content %}
+<div class="max-w-5xl mx-auto space-y-6">
+    
+    <a href="{% url 'faculty_list' %}" class="inline-flex items-center space-x-2 text-blue-600 hover:text-blue-700 font-medium">
+        <i class="bi bi-arrow-left"></i>
+        <span>Back to Faculty List</span>
+    </a>
+
+    <!-- Faculty Info Card -->
+    <div class="bg-white rounded-2xl shadow-lg overflow-hidden">
+        <div class="bg-gradient-to-br from-blue-500 to-indigo-600 p-8 text-white">
+            <div class="flex items-start justify-between">
+                <div class="flex items-center space-x-4">
+                    <div class="w-20 h-20 bg-white/20 backdrop-blur rounded-2xl flex items-center justify-center">
+                        <span class="text-4xl font-bold">{{ faculty.full_name|first|upper }}</span>
+                    </div>
+                    <div>
+                        <h2 class="text-3xl font-bold mb-1">{{ faculty.full_name }}</h2>
+                        <p class="text-blue-100">Employee ID: {{ faculty.employee_id }}</p>
+                        <p class="text-blue-100 mt-1">{{ faculty.department }}</p>
+                    </div>
+                </div>
+                <div class="flex space-x-2">
+                    <a href="{% url 'faculty_edit' faculty.pk %}" 
+                       class="px-4 py-2 bg-white/20 backdrop-blur text-white rounded-xl hover:bg-white/30 transition-colors">
+                        <i class="bi bi-pencil"></i>
+                    </a>
+                    <a href="{% url 'faculty_delete' faculty.pk %}" 
+                       class="px-4 py-2 bg-red-500/50 backdrop-blur text-white rounded-xl hover:bg-red-500/70 transition-colors">
+                        <i class="bi bi-trash"></i>
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <div class="p-8 grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div class="space-y-4">
+                <div>
+                    <label class="text-sm text-gray-500 font-semibold">Email</label>
+                    <p class="text-gray-800 font-medium">{{ faculty.email }}</p>
+                </div>
+                {% if faculty.phone %}
+                <div>
+                    <label class="text-sm text-gray-500 font-semibold">Phone</label>
+                    <p class="text-gray-800 font-medium">{{ faculty.phone }}</p>
+                </div>
+                {% endif %}
+            </div>
+            <div class="space-y-4">
+                <div>
+                    <label class="text-sm text-gray-500 font-semibold">Department</label>
+                    <p class="text-gray-800 font-medium">{{ faculty.department }}</p>
+                </div>
+                <div>
+                    <label class="text-sm text-gray-500 font-semibold">Employee ID</label>
+                    <p class="text-gray-800 font-medium">{{ faculty.employee_id }}</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- RFID Cards -->
+    <div class="bg-white rounded-2xl shadow-lg p-8">
+        <div class="flex items-center justify-between mb-6">
+            <h3 class="text-2xl font-bold text-gray-800">
+                <i class="bi bi-credit-card text-blue-600 mr-2"></i>RFID Cards
+            </h3>
+            {% if not rfid_card %}
+            <a href="{% url 'rfid_register' faculty.pk %}" 
+               class="px-4 py-2 bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition-colors">
+                <i class="bi bi-plus-circle mr-1"></i> Register Card
+            </a>
+            {% endif %}
+        </div>
+
+        {% if rfid_card %}
+        <div class="border border-gray-200 rounded-xl p-6 hover:border-blue-300 transition-colors">
+            <div class="flex items-start justify-between mb-4">
+                <div class="flex items-center space-x-4">
+                    <div class="w-16 h-16 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-xl flex items-center justify-center">
+                        <i class="bi bi-credit-card-fill text-white text-2xl"></i>
+                    </div>
+                    <div>
+                        <p class="font-bold text-gray-800 text-xl">{{ rfid_card.uid }}</p>
+                        <p class="text-sm text-gray-500">Card UID</p>
+                    </div>
+                </div>
+                {% if rfid_card.is_active %}
+                <span class="px-3 py-1 bg-green-100 text-green-700 rounded-lg text-sm font-semibold">
+                    <i class="bi bi-check-circle-fill mr-1"></i>Active
+                </span>
+                {% else %}
+                <span class="px-3 py-1 bg-red-100 text-red-700 rounded-lg text-sm font-semibold">
+                    <i class="bi bi-x-circle-fill mr-1"></i>Inactive
+                </span>
+                {% endif %}
+            </div>
+            <div class="grid grid-cols-2 gap-4 text-sm">
+                <div>
+                    <span class="text-gray-500 font-semibold">Issued:</span>
+                    <p class="text-gray-800">{{ rfid_card.issue_date|date:"M d, Y" }}</p>
+                </div>
+                {% if rfid_card.expiry_date %}
+                <div>
+                    <span class="text-gray-500 font-semibold">Expires:</span>
+                    <p class="text-gray-800">{{ rfid_card.expiry_date|date:"M d, Y" }}</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+        {% else %}
+        <div class="text-center py-12 text-gray-500">
+            <i class="bi bi-credit-card text-6xl mb-4"></i>
+            <p class="text-lg mb-2">No RFID card registered</p>
+            <a href="{% url 'rfid_register' faculty.pk %}" class="text-blue-600 hover:underline text-lg font-medium">
+                <i class="bi bi-plus-circle mr-1"></i>Register first card
+            </a>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Schedules -->
+    <div class="bg-white rounded-2xl shadow-lg p-8">
+        <h3 class="text-2xl font-bold text-gray-800 mb-6">
+            <i class="bi bi-calendar3 text-blue-600 mr-2"></i>Schedules
+        </h3>
+
+        {% if schedules %}
+        <div class="space-y-3">
+            {% for schedule in schedules %}
+            <div class="border border-gray-200 rounded-xl p-4 hover:border-blue-300 transition-colors">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center space-x-4">
+                        <div class="text-center">
+                            <div class="w-16 h-16 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-xl flex items-center justify-center">
+                                <span class="text-white font-bold text-sm">{{ schedule.day_of_week|slice:":3"|upper }}</span>
+                            </div>
+                        </div>
+                        <div>
+                            <p class="font-bold text-gray-800">{{ schedule.subject|default:"No Subject" }}</p>
+                            <p class="text-sm text-gray-600">
+                                <i class="bi bi-door-open mr-1"></i>{{ schedule.room.room_number }} - {{ schedule.room.room_name }}
+                            </p>
+                            <p class="text-sm text-gray-600">
+                                <i class="bi bi-clock mr-1"></i>{{ schedule.start_time|date:"H:i" }} - {{ schedule.end_time|date:"H:i" }}
+                            </p>
+                        </div>
+                    </div>
+                    <div class="flex space-x-2">
+                        <a href="{% url 'schedule_edit' schedule.pk %}" 
+                           class="px-3 py-1 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition-colors">
+                            <i class="bi bi-pencil"></i>
+                        </a>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="text-center py-8 text-gray-500">
+            <i class="bi bi-calendar3 text-5xl mb-3"></i>
+            <p>No schedules assigned</p>
+        </div>
+        {% endif %}
+    </div>
+
+</div>
+{% endblock %}

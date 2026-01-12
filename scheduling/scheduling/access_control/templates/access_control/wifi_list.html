@@ -1,0 +1,213 @@
+{% extends 'base.html' %}
+
+{% block title %}WiFi Configuration - RFID System{% endblock %}
+{% block page_title %}WiFi Configuration{% endblock %}
+{% block page_subtitle %}Manage WiFi credentials for ESP32 devices{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+    
+    <!-- Header Actions -->
+    <div class="flex items-center justify-between">
+        <div class="flex items-center space-x-4">
+            <div class="w-14 h-14 bg-gradient-to-br from-green-600 to-emerald-600 rounded-2xl flex items-center justify-center shadow-lg shadow-green-500/40">
+                <i class="bi bi-wifi text-white text-2xl"></i>
+            </div>
+            <div>
+                <h3 class="text-2xl font-bold text-gray-800">WiFi Credentials</h3>
+                <p class="text-sm text-gray-600">Configure WiFi networks for your ESP32 devices</p>
+            </div>
+        </div>
+        <a href="{% url 'wifi_create' %}" 
+           class="group flex items-center space-x-3 px-6 py-4 bg-gradient-to-r from-green-600 to-emerald-600 text-white rounded-2xl font-semibold shadow-lg shadow-green-500/40 hover:shadow-xl hover:shadow-green-500/50 hover:scale-105 transition-all duration-300">
+            <i class="bi bi-plus-circle-fill text-xl"></i>
+            <span>Add WiFi Network</span>
+        </a>
+    </div>
+
+    <!-- Info Alert -->
+    <div class="bg-gradient-to-r from-blue-50 to-indigo-50 border-l-4 border-blue-600 rounded-2xl p-6 shadow-sm">
+        <div class="flex items-start space-x-4">
+            <div class="w-10 h-10 bg-blue-600 rounded-xl flex items-center justify-center flex-shrink-0">
+                <i class="bi bi-info-circle-fill text-white text-xl"></i>
+            </div>
+            <div class="flex-1">
+                <h4 class="font-bold text-blue-900 mb-2">How WiFi Auto-Switching Works</h4>
+                <ul class="text-sm text-blue-800 space-y-1">
+                    <li><i class="bi bi-check-circle-fill text-blue-600"></i> ESP32 will try to connect to WiFi networks in <strong>Priority Order</strong> (1 → 2 → 3)</li>
+                    <li><i class="bi bi-check-circle-fill text-blue-600"></i> If primary WiFi fails, it automatically switches to secondary, then tertiary</li>
+                    <li><i class="bi bi-check-circle-fill text-blue-600"></i> AP Mode networks will be used as fallback access points</li>
+                    <li><i class="bi bi-check-circle-fill text-blue-600"></i> No manual code changes needed - all configured through this interface</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <!-- WiFi Credentials List -->
+    <div class="bg-white rounded-3xl shadow-xl border border-gray-200 overflow-hidden">
+        <div class="overflow-x-auto">
+            <table class="w-full">
+                <thead>
+                    <tr class="bg-gradient-to-r from-gray-50 to-gray-100 border-b border-gray-200">
+                        <th class="px-6 py-5 text-left">
+                            <div class="flex items-center space-x-2">
+                                <i class="bi bi-hash text-gray-600"></i>
+                                <span class="text-sm font-bold text-gray-700 uppercase tracking-wider">Priority</span>
+                            </div>
+                        </th>
+                        <th class="px-6 py-5 text-left">
+                            <div class="flex items-center space-x-2">
+                                <i class="bi bi-wifi text-gray-600"></i>
+                                <span class="text-sm font-bold text-gray-700 uppercase tracking-wider">SSID</span>
+                            </div>
+                        </th>
+                        <th class="px-6 py-5 text-left">
+                            <div class="flex items-center space-x-2">
+                                <i class="bi bi-shield-lock-fill text-gray-600"></i>
+                                <span class="text-sm font-bold text-gray-700 uppercase tracking-wider">Password</span>
+                            </div>
+                        </th>
+                        <th class="px-6 py-5 text-left">
+                            <div class="flex items-center space-x-2">
+                                <i class="bi bi-router-fill text-gray-600"></i>
+                                <span class="text-sm font-bold text-gray-700 uppercase tracking-wider">Mode</span>
+                            </div>
+                        </th>
+                        <th class="px-6 py-5 text-left">
+                            <div class="flex items-center space-x-2">
+                                <i class="bi bi-toggle-on text-gray-600"></i>
+                                <span class="text-sm font-bold text-gray-700 uppercase tracking-wider">Status</span>
+                            </div>
+                        </th>
+                        <th class="px-6 py-5 text-left">
+                            <div class="flex items-center space-x-2">
+                                <i class="bi bi-calendar text-gray-600"></i>
+                                <span class="text-sm font-bold text-gray-700 uppercase tracking-wider">Created</span>
+                            </div>
+                        </th>
+                        <th class="px-6 py-5 text-right">
+                            <span class="text-sm font-bold text-gray-700 uppercase tracking-wider">Actions</span>
+                        </th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                    {% if credentials %}
+                        {% for cred in credentials %}
+                        <tr class="hover:bg-gradient-to-r hover:from-gray-50 hover:to-blue-50 transition-all duration-200 {% if not cred.is_active %}opacity-50{% endif %}">
+                            <td class="px-6 py-5">
+                                <div class="flex items-center space-x-2">
+                                    <div class="w-10 h-10 rounded-xl flex items-center justify-center font-bold text-white shadow-lg
+                                        {% if cred.priority == 1 %}bg-gradient-to-br from-green-500 to-emerald-600
+                                        {% elif cred.priority == 2 %}bg-gradient-to-br from-blue-500 to-indigo-600
+                                        {% else %}bg-gradient-to-br from-gray-500 to-gray-600{% endif %}">
+                                        {{ cred.priority }}
+                                    </div>
+                                    <span class="text-xs font-semibold text-gray-600">
+                                        {% if cred.priority == 1 %}Primary
+                                        {% elif cred.priority == 2 %}Secondary
+                                        {% else %}Tertiary{% endif %}
+                                    </span>
+                                </div>
+                            </td>
+                            <td class="px-6 py-5">
+                                <div class="flex items-center space-x-3">
+                                    <div class="w-10 h-10 bg-gradient-to-br from-green-100 to-emerald-100 rounded-xl flex items-center justify-center">
+                                        <i class="bi bi-wifi text-green-600 text-xl"></i>
+                                    </div>
+                                    <span class="font-bold text-gray-800">{{ cred.ssid }}</span>
+                                </div>
+                            </td>
+                            <td class="px-6 py-5">
+                                <code class="px-3 py-2 bg-gray-100 rounded-lg text-sm font-mono text-gray-700">{{ cred.password|slice:":4" }}****</code>
+                            </td>
+                            <td class="px-6 py-5">
+                                {% if cred.is_ap_mode %}
+                                <span class="inline-flex items-center px-3 py-1.5 rounded-lg bg-orange-100 text-orange-700 text-xs font-bold">
+                                    <i class="bi bi-broadcast text-sm mr-1"></i>
+                                    Access Point
+                                </span>
+                                {% else %}
+                                <span class="inline-flex items-center px-3 py-1.5 rounded-lg bg-blue-100 text-blue-700 text-xs font-bold">
+                                    <i class="bi bi-router text-sm mr-1"></i>
+                                    Station
+                                </span>
+                                {% endif %}
+                            </td>
+                            <td class="px-6 py-5">
+                                {% if cred.is_active %}
+                                <span class="inline-flex items-center px-3 py-1.5 rounded-lg bg-green-100 text-green-700 text-xs font-bold">
+                                    <i class="bi bi-check-circle-fill text-sm mr-1"></i>
+                                    Active
+                                </span>
+                                {% else %}
+                                <span class="inline-flex items-center px-3 py-1.5 rounded-lg bg-gray-100 text-gray-700 text-xs font-bold">
+                                    <i class="bi bi-x-circle-fill text-sm mr-1"></i>
+                                    Inactive
+                                </span>
+                                {% endif %}
+                            </td>
+                            <td class="px-6 py-5">
+                                <span class="text-sm text-gray-600">{{ cred.created_at|date:"M d, Y" }}</span>
+                            </td>
+                            <td class="px-6 py-5">
+                                <div class="flex items-center justify-end space-x-2">
+                                    <a href="{% url 'wifi_edit' cred.pk %}" 
+                                       class="group p-3 bg-blue-100 hover:bg-gradient-to-r hover:from-blue-600 hover:to-indigo-600 rounded-xl transition-all duration-300 hover:shadow-lg hover:scale-110"
+                                       title="Edit">
+                                        <i class="bi bi-pencil-fill text-blue-600 group-hover:text-white transition-colors text-sm"></i>
+                                    </a>
+                                    <a href="{% url 'wifi_delete' cred.pk %}" 
+                                       class="group p-3 bg-red-100 hover:bg-gradient-to-r hover:from-red-600 hover:to-rose-600 rounded-xl transition-all duration-300 hover:shadow-lg hover:scale-110"
+                                       title="Delete">
+                                        <i class="bi bi-trash-fill text-red-600 group-hover:text-white transition-colors text-sm"></i>
+                                    </a>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    {% else %}
+                        <tr>
+                            <td colspan="7" class="px-6 py-16 text-center">
+                                <div class="flex flex-col items-center space-y-4">
+                                    <div class="w-20 h-20 bg-gradient-to-br from-gray-100 to-gray-200 rounded-2xl flex items-center justify-center">
+                                        <i class="bi bi-wifi-off text-4xl text-gray-400"></i>
+                                    </div>
+                                    <div>
+                                        <h3 class="text-xl font-bold text-gray-800 mb-2">No WiFi Credentials Found</h3>
+                                        <p class="text-gray-600 mb-4">Add your first WiFi network to get started</p>
+                                        <a href="{% url 'wifi_create' %}" 
+                                           class="inline-flex items-center space-x-2 px-6 py-3 bg-gradient-to-r from-green-600 to-emerald-600 text-white rounded-xl font-semibold shadow-lg hover:shadow-xl hover:scale-105 transition-all duration-300">
+                                            <i class="bi bi-plus-circle-fill"></i>
+                                            <span>Add WiFi Network</span>
+                                        </a>
+                                    </div>
+                                </div>
+                            </td>
+                        </tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Connection Instructions -->
+    <div class="bg-gradient-to-r from-purple-50 to-pink-50 rounded-3xl p-8 shadow-lg border border-purple-200">
+        <div class="flex items-start space-x-4">
+            <div class="w-12 h-12 bg-gradient-to-br from-purple-600 to-pink-600 rounded-2xl flex items-center justify-center flex-shrink-0 shadow-lg">
+                <i class="bi bi-info-circle-fill text-white text-2xl"></i>
+            </div>
+            <div class="flex-1">
+                <h4 class="text-xl font-bold text-gray-800 mb-4">ESP32 Connection Instructions</h4>
+                <div class="space-y-3 text-sm text-gray-700">
+                    <p><strong class="text-purple-700">1. Upload the updated firmware</strong> to your ESP32 devices</p>
+                    <p><strong class="text-purple-700">2. On first boot</strong>, ESP32 will fetch WiFi credentials from this server</p>
+                    <p><strong class="text-purple-700">3. Auto-connect</strong> will try networks in priority order (1→2→3)</p>
+                    <p><strong class="text-purple-700">4. Fallback mode</strong> activates AP if all networks fail</p>
+                    <p class="pt-2 text-xs text-gray-600"><i class="bi bi-lightbulb-fill text-yellow-500"></i> <strong>Tip:</strong> Set your home WiFi as Priority 1 and office WiFi as Priority 2 for automatic switching</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+</div>
+{% endblock %}

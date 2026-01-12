@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+
+{% block page_title %}Faculty Management{% endblock %}
+{% block page_subtitle %}Manage faculty members and RFID cards{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+    
+    <div class="flex justify-between items-center">
+        <div>
+            <h3 class="text-2xl font-bold text-gray-800">All Faculty</h3>
+            <p class="text-gray-600 mt-1">Total: {{ faculties.count }} faculty members</p>
+        </div>
+        <a href="{% url 'faculty_create' %}" 
+           class="flex items-center space-x-2 px-6 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-xl hover:shadow-lg hover:scale-105 transition-all duration-200">
+            <i class="bi bi-plus-circle text-xl"></i>
+            <span class="font-semibold">Add Faculty</span>
+        </a>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        {% for faculty in faculties %}
+        <div class="bg-white rounded-2xl shadow-md hover:shadow-xl transition-all duration-300 overflow-hidden group">
+            <div class="bg-gradient-to-br from-blue-500 to-indigo-600 p-6 text-white">
+                <div class="flex items-center justify-between mb-3">
+                    <div class="w-16 h-16 bg-white/20 backdrop-blur rounded-2xl flex items-center justify-center">
+                        <span class="text-3xl font-bold">{{ faculty.full_name|first|upper }}</span>
+                    </div>
+                    {% if faculty.rfidcard_set.exists %}
+                    <span class="px-3 py-1 bg-green-500/30 backdrop-blur rounded-full text-xs font-semibold">
+                        <i class="bi bi-credit-card-fill mr-1"></i> RFID Active
+                    </span>
+                    {% else %}
+                    <span class="px-3 py-1 bg-red-500/30 backdrop-blur rounded-full text-xs font-semibold">
+                        <i class="bi bi-credit-card mr-1"></i> No RFID
+                    </span>
+                    {% endif %}
+                </div>
+                <h4 class="text-xl font-bold mb-1">{{ faculty.full_name }}</h4>
+                <p class="text-blue-100 text-sm">{{ faculty.employee_id }}</p>
+            </div>
+
+            <div class="p-6 space-y-3">
+                <div class="flex items-center space-x-2 text-sm text-gray-600">
+                    <i class="bi bi-building text-blue-600"></i>
+                    <span>{{ faculty.department }}</span>
+                </div>
+                <div class="flex items-center space-x-2 text-sm text-gray-600">
+                    <i class="bi bi-envelope text-blue-600"></i>
+                    <span class="truncate">{{ faculty.email }}</span>
+                </div>
+                {% if faculty.phone %}
+                <div class="flex items-center space-x-2 text-sm text-gray-600">
+                    <i class="bi bi-telephone text-blue-600"></i>
+                    <span>{{ faculty.phone }}</span>
+                </div>
+                {% endif %}
+
+                <div class="pt-3 border-t space-y-2">
+                    <a href="{% url 'faculty_detail' faculty.pk %}" 
+                       class="block text-center px-4 py-2 bg-blue-50 text-blue-600 rounded-xl hover:bg-blue-100 transition-colors font-medium text-sm">
+                        <i class="bi bi-eye"></i> View Details
+                    </a>
+                </div>
+            </div>
+        </div>
+        {% empty %}
+        <div class="col-span-full text-center py-12">
+            <i class="bi bi-people text-6xl text-gray-300 mb-4"></i>
+            <p class="text-gray-500 text-lg">No faculty members found</p>
+            <a href="{% url 'faculty_create' %}" class="text-blue-600 hover:underline mt-2 inline-block">
+                Add your first faculty member
+            </a>
+        </div>
+        {% endfor %}
+    </div>
+
+</div>
+{% endblock %}

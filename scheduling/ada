@@ -1,0 +1,518 @@
+<!-- faculty_form.html -->
+{% extends "theme/base.html" %}
+
+{% block page_title %}{% if faculty %}Edit Faculty{% else %}Add Faculty{% endblock %}
+{% block page_subtitle %}{% if faculty %}Update faculty member information{% else %}Create new faculty member{% endblock %}
+
+{% block content %}
+<div class="max-w-3xl mx-auto">
+    <a href="{% url 'faculty_list' %}" class="inline-flex items-center space-x-2 text-blue-600 hover:text-blue-700 font-medium mb-6">
+        <i class="bi bi-arrow-left"></i>
+        <span>Back to Faculty List</span>
+    </a>
+
+    <div class="bg-white rounded-2xl shadow-lg p-8">
+        <h2 class="text-2xl font-bold text-gray-800 mb-6">
+            {% if faculty %}<i class="bi bi-pencil text-blue-600"></i> Edit Faculty Member
+            {% else %}<i class="bi bi-plus-circle text-blue-600"></i> Add New Faculty Member{% endif %}
+        </h2>
+
+        <form method="POST" class="space-y-6">
+            {% csrf_token %}
+            
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-2">Employee ID *</label>
+                    <input type="text" name="employee_id" value="{{ faculty.employee_id|default:'' }}" required
+                           class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition">
+                </div>
+
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-2">Full Name *</label>
+                    <input type="text" name="full_name" value="{{ faculty.full_name|default:'' }}" required
+                           class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition">
+                </div>
+
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-2">Department *</label>
+                    <input type="text" name="department" value="{{ faculty.department|default:'' }}" required
+                           class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition">
+                </div>
+
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-2">Email *</label>
+                    <input type="email" name="email" value="{{ faculty.email|default:'' }}" required
+                           class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition">
+                </div>
+
+                <div class="md:col-span-2">
+                    <label class="block text-sm font-semibold text-gray-700 mb-2">Phone</label>
+                    <input type="text" name="phone" value="{{ faculty.phone|default:'' }}"
+                           class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition">
+                </div>
+            </div>
+
+            <div class="flex justify-end space-x-3 pt-6 border-t">
+                <a href="{% url 'faculty_list' %}" 
+                   class="px-6 py-3 bg-gray-200 text-gray-700 rounded-xl hover:bg-gray-300 transition-colors font-medium">
+                    Cancel
+                </a>
+                <button type="submit" 
+                        class="px-6 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-xl hover:shadow-lg transition-all font-medium">
+                    <i class="bi bi-check-circle mr-2"></i>
+                    {% if faculty %}Update Faculty{% else %}Add Faculty{% endif %}
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+
+<!-- faculty_confirm_delete.html -->
+{% extends "theme/base.html" %}
+
+{% block page_title %}Delete Faculty{% endblock %}
+{% block page_subtitle %}Confirm faculty member deletion{% endblock %}
+
+{% block content %}
+<div class="max-w-2xl mx-auto">
+    <div class="bg-white rounded-2xl shadow-lg p-8">
+        <div class="text-center mb-6">
+            <div class="w-20 h-20 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                <i class="bi bi-exclamation-triangle text-red-600 text-4xl"></i>
+            </div>
+            <h2 class="text-2xl font-bold text-gray-800 mb-2">Delete Faculty Member</h2>
+            <p class="text-gray-600">Are you sure you want to delete this faculty member?</p>
+        </div>
+
+        <div class="bg-gray-50 rounded-xl p-6 mb-6">
+            <div class="text-center">
+                <p class="text-lg font-bold text-gray-800">{{ faculty.full_name }}</p>
+                <p class="text-gray-600">{{ faculty.employee_id }}</p>
+                <p class="text-sm text-gray-500 mt-2">{{ faculty.department }}</p>
+            </div>
+        </div>
+
+        <div class="bg-red-50 border border-red-200 rounded-xl p-4 mb-6">
+            <p class="text-sm text-red-700">
+                <i class="bi bi-exclamation-circle mr-2"></i>
+                This action cannot be undone. All related data including RFID cards and schedules will be removed.
+            </p>
+        </div>
+
+        <form method="POST" class="flex justify-center space-x-3">
+            {% csrf_token %}
+            <a href="{% url 'faculty_detail' faculty.pk %}" 
+               class="px-6 py-3 bg-gray-200 text-gray-700 rounded-xl hover:bg-gray-300 transition-colors font-medium">
+                Cancel
+            </a>
+            <button type="submit" 
+                    class="px-6 py-3 bg-red-600 text-white rounded-xl hover:bg-red-700 transition-colors font-medium">
+                <i class="bi bi-trash mr-2"></i>
+                Delete Faculty
+            </button>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+
+<!-- rfid_register.html -->
+{% extends "theme/base.html" %}
+
+{% block page_title %}Register RFID Card{% endblock %}
+{% block page_subtitle %}Register new RFID card for {{ faculty.full_name }}{% endblock %}
+
+{% block content %}
+<div class="max-w-2xl mx-auto">
+    <a href="{% url 'faculty_detail' faculty.pk %}" class="inline-flex items-center space-x-2 text-blue-600 hover:text-blue-700 font-medium mb-6">
+        <i class="bi bi-arrow-left"></i>
+        <span>Back to Faculty Details</span>
+    </a>
+
+    <div class="bg-white rounded-2xl shadow-lg p-8">
+        <div class="text-center mb-8">
+            <div class="w-20 h-20 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-3xl flex items-center justify-center mx-auto mb-4">
+                <i class="bi bi-credit-card text-white text-4xl"></i>
+            </div>
+            <h2 class="text-2xl font-bold text-gray-800 mb-2">Register RFID Card</h2>
+            <p class="text-gray-600">For {{ faculty.full_name }}</p>
+        </div>
+
+        <form method="POST" class="space-y-6">
+            {% csrf_token %}
+            
+            <div>
+                <label class="block text-sm font-semibold text-gray-700 mb-2">Card UID *</label>
+                <input type="text" name="uid" required placeholder="Enter card UID (e.g., A1B2C3D4)"
+                       class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition">
+                <p class="text-xs text-gray-500 mt-2">
+                    <i class="bi bi-info-circle mr-1"></i>
+                    Scan the RFID card or enter the unique identifier
+                </p>
+            </div>
+
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-2">Issue Date *</label>
+                    <input type="date" name="issue_date" required
+                           class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition">
+                </div>
+
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-2">Expiry Date</label>
+                    <input type="date" name="expiry_date"
+                           class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition">
+                </div>
+            </div>
+
+            <div class="flex justify-end space-x-3 pt-6 border-t">
+                <a href="{% url 'faculty_detail' faculty.pk %}" 
+                   class="px-6 py-3 bg-gray-200 text-gray-700 rounded-xl hover:bg-gray-300 transition-colors font-medium">
+                    Cancel
+                </a>
+                <button type="submit" 
+                        class="px-6 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-xl hover:shadow-lg transition-all font-medium">
+                    <i class="bi bi-check-circle mr-2"></i>
+                    Register Card
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+
+<!-- room_list.html -->
+{% extends "theme/base.html" %}
+
+{% block page_title %}Room Management{% endblock %}
+{% block page_subtitle %}Manage rooms and facilities{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+    
+    <div class="flex justify-between items-center">
+        <div>
+            <h3 class="text-2xl font-bold text-gray-800">All Rooms</h3>
+            <p class="text-gray-600 mt-1">Total: {{ rooms.count }} rooms</p>
+        </div>
+        <a href="{% url 'room_create' %}" 
+           class="flex items-center space-x-2 px-6 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-xl hover:shadow-lg hover:scale-105 transition-all duration-200">
+            <i class="bi bi-plus-circle text-xl"></i>
+            <span class="font-semibold">Add Room</span>
+        </a>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        {% for room in rooms %}
+        <div class="bg-white rounded-2xl shadow-md hover:shadow-xl transition-all duration-300 overflow-hidden group">
+            <div class="bg-gradient-to-br from-blue-500 to-indigo-600 p-6 text-white">
+                <div class="flex items-center justify-between mb-2">
+                    <div class="w-12 h-12 bg-white/20 backdrop-blur rounded-xl flex items-center justify-center">
+                        <i class="bi bi-door-open text-2xl"></i>
+                    </div>
+                    <span class="px-3 py-1 bg-white/20 backdrop-blur rounded-full text-xs font-semibold">
+                        {{ room.room_type }}
+                    </span>
+                </div>
+                <h4 class="text-2xl font-bold mb-1">{{ room.room_number }}</h4>
+                <p class="text-blue-100">{{ room.room_name }}</p>
+            </div>
+
+            <div class="p-6 space-y-3">
+                <div class="flex items-center space-x-2 text-sm text-gray-600">
+                    <i class="bi bi-building text-blue-600"></i>
+                    <span>{{ room.building }}, Floor {{ room.floor }}</span>
+                </div>
+                <div class="flex items-center space-x-2 text-sm text-gray-600">
+                    <i class="bi bi-people text-blue-600"></i>
+                    <span>Capacity: {{ room.capacity }}</span>
+                </div>
+                
+                {% if room.is_active %}
+                <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-green-100 text-green-700">
+                    <i class="bi bi-check-circle-fill mr-1"></i> Active
+                </span>
+                {% else %}
+                <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-red-100 text-red-700">
+                    <i class="bi bi-x-circle-fill mr-1"></i> Inactive
+                </span>
+                {% endif %}
+
+                <div class="pt-3 border-t">
+                    <a href="{% url 'room_edit' room.pk %}" 
+                       class="block text-center px-4 py-2 bg-blue-50 text-blue-600 rounded-xl hover:bg-blue-100 transition-colors font-medium text-sm">
+                        <i class="bi bi-pencil"></i> Edit Room
+                    </a>
+                </div>
+            </div>
+        </div>
+        {% empty %}
+        <div class="col-span-full text-center py-12">
+            <i class="bi bi-door-open text-6xl text-gray-300 mb-4"></i>
+            <p class="text-gray-500 text-lg">No rooms found</p>
+        </div>
+        {% endfor %}
+    </div>
+
+</div>
+{% endblock %}
+
+
+<!-- room_form.html -->
+{% extends "theme/base.html" %}
+
+{% block page_title %}{% if room %}Edit Room{% else %}Add Room{% endblock %}
+{% block page_subtitle %}{% if room %}Update room information{% else %}Create new room{% endblock %}
+
+{% block content %}
+<div class="max-w-3xl mx-auto">
+    <a href="{% url 'room_list' %}" class="inline-flex items-center space-x-2 text-blue-600 hover:text-blue-700 font-medium mb-6">
+        <i class="bi bi-arrow-left"></i>
+        <span>Back to Room List</span>
+    </a>
+
+    <div class="bg-white rounded-2xl shadow-lg p-8">
+        <h2 class="text-2xl font-bold text-gray-800 mb-6">
+            {% if room %}<i class="bi bi-pencil text-blue-600"></i> Edit Room
+            {% else %}<i class="bi bi-plus-circle text-blue-600"></i> Add New Room{% endif %}
+        </h2>
+
+        <form method="POST" class="space-y-6">
+            {% csrf_token %}
+            
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-2">Room Number *</label>
+                    <input type="text" name="room_number" value="{{ room.room_number|default:'' }}" required
+                           class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition">
+                </div>
+
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-2">Room Name *</label>
+                    <input type="text" name="room_name" value="{{ room.room_name|default:'' }}" required
+                           class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition">
+                </div>
+
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-2">Building *</label>
+                    <input type="text" name="building" value="{{ room.building|default:'' }}" required
+                           class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition">
+                </div>
+
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-2">Floor *</label>
+                    <input type="number" name="floor" value="{{ room.floor|default:'' }}" required
+                           class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition">
+                </div>
+
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-2">Capacity *</label>
+                    <input type="number" name="capacity" value="{{ room.capacity|default:'' }}" required
+                           class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition">
+                </div>
+
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-2">Room Type *</label>
+                    <select name="room_type" required
+                            class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition">
+                        <option value="Classroom" {% if room.room_type == "Classroom" %}selected{% endif %}>Classroom</option>
+                        <option value="Laboratory" {% if room.room_type == "Laboratory" %}selected{% endif %}>Laboratory</option>
+                        <option value="Office" {% if room.room_type == "Office" %}selected{% endif %}>Office</option>
+                        <option value="Conference" {% if room.room_type == "Conference" %}selected{% endif %}>Conference Room</option>
+                        <option value="Library" {% if room.room_type == "Library" %}selected{% endif %}>Library</option>
+                        <option value="Other" {% if room.room_type == "Other" %}selected{% endif %}>Other</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="flex justify-end space-x-3 pt-6 border-t">
+                <a href="{% url 'room_list' %}" 
+                   class="px-6 py-3 bg-gray-200 text-gray-700 rounded-xl hover:bg-gray-300 transition-colors font-medium">
+                    Cancel
+                </a>
+                <button type="submit" 
+                        class="px-6 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-xl hover:shadow-lg transition-all font-medium">
+                    <i class="bi bi-check-circle mr-2"></i>
+                    {% if room %}Update Room{% else %}Add Room{% endif %}
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+
+<!-- schedule_list.html -->
+{% extends "theme/base.html" %}
+
+{% block page_title %}Schedule Management{% endblock %}
+{% block page_subtitle %}Manage faculty schedules and room assignments{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+    
+    <div class="flex justify-between items-center">
+        <div>
+            <h3 class="text-2xl font-bold text-gray-800">All Schedules</h3>
+            <p class="text-gray-600 mt-1">Total: {{ schedules.count }} schedules</p>
+        </div>
+        <a href="{% url 'schedule_create' %}" 
+           class="flex items-center space-x-2 px-6 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-xl hover:shadow-lg hover:scale-105 transition-all duration-200">
+            <i class="bi bi-plus-circle text-xl"></i>
+            <span class="font-semibold">Add Schedule</span>
+        </a>
+    </div>
+
+    <div class="bg-white rounded-2xl shadow-lg overflow-hidden">
+        <div class="overflow-x-auto">
+            <table class="w-full">
+                <thead class="bg-gradient-to-r from-blue-600 to-indigo-600 text-white">
+                    <tr>
+                        <th class="px-6 py-4 text-left font-semibold">Faculty</th>
+                        <th class="px-6 py-4 text-left font-semibold">Room</th>
+                        <th class="px-6 py-4 text-left font-semibold">Day</th>
+                        <th class="px-6 py-4 text-left font-semibold">Time</th>
+                        <th class="px-6 py-4 text-left font-semibold">Subject</th>
+                        <th class="px-6 py-4 text-left font-semibold">Actions</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                    {% for schedule in schedules %}
+                    <tr class="hover:bg-blue-50 transition-colors">
+                        <td class="px-6 py-4">
+                            <div class="flex items-center space-x-3">
+                                <div class="w-10 h-10 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-xl flex items-center justify-center text-white font-bold">
+                                    {{ schedule.rfid_card.faculty.full_name|first|upper }}
+                                </div>
+                                <div>
+                                    <p class="font-semibold text-gray-800">{{ schedule.rfid_card.faculty.full_name }}</p>
+                                    <p class="text-xs text-gray-500">{{ schedule.rfid_card.faculty.employee_id }}</p>
+                                </div>
+                            </div>
+                        </td>
+                        <td class="px-6 py-4">
+                            <span class="px-3 py-1 bg-blue-100 text-blue-700 rounded-lg font-semibold text-sm">
+                                {{ schedule.room.room_number }}
+                            </span>
+                        </td>
+                        <td class="px-6 py-4 font-medium text-gray-700">{{ schedule.day_of_week }}</td>
+                        <td class="px-6 py-4 text-sm text-gray-600">
+                            {{ schedule.start_time|date:"H:i" }} - {{ schedule.end_time|date:"H:i" }}
+                        </td>
+                        <td class="px-6 py-4 text-gray-700">{{ schedule.subject|default:"—" }}</td>
+                        <td class="px-6 py-4">
+                            <div class="flex space-x-2">
+                                <a href="{% url 'schedule_edit' schedule.pk %}" 
+                                   class="px-3 py-1 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition-colors text-sm">
+                                    <i class="bi bi-pencil"></i>
+                                </a>
+                                <a href="{% url 'schedule_delete' schedule.pk %}" 
+                                   class="px-3 py-1 bg-red-100 text-red-700 rounded-lg hover:bg-red-200 transition-colors text-sm">
+                                    <i class="bi bi-trash"></i>
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="6" class="px-6 py-12 text-center">
+                            <i class="bi bi-calendar3 text-6xl text-gray-300 mb-4"></i>
+                            <p class="text-gray-500 text-lg">No schedules found</p>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+{% endblock %}
+
+
+<!-- schedule_form.html -->
+{% extends "theme/base.html" %}
+
+{% block page_title %}{% if schedule %}Edit Schedule{% else %}Add Schedule{% endblock %}
+{% block page_subtitle %}{% if schedule %}Update schedule information{% else %}Create new schedule{% endblock %}
+
+{% block content %}
+<div class="max-w-3xl mx-auto">
+    <a href="{% url 'schedule_list' %}" class="inline-flex items-center space-x-2 text-blue-600 hover:text-blue-700 font-medium mb-6">
+        <i class="bi bi-arrow-left"></i>
+        <span>Back to Schedule List</span>
+    </a>
+
+    <div class="bg-white rounded-2xl shadow-lg p-8">
+        <h2 class="text-2xl font-bold text-gray-800 mb-6">
+            {% if schedule %}<i class="bi bi-pencil text-blue-600"></i> Edit Schedule
+            {% else %}<i class="bi bi-plus-circle text-blue-600"></i> Add New Schedule{% endif %}
+        </h2>
+
+        <form method="POST" class="space-y-6">
+            {% csrf_token %}
+            
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-2">Faculty *</label>
+                    <select name="rfid_card" required
+                            class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition">
+                        <option value="">Select Faculty</option>
+                        {% for card in rfid_cards %}
+                        <option value="{{ card.pk }}" {% if schedule.rfid_card.pk == card.pk %}selected{% endif %}>
+                            {{ card.faculty.full_name }} ({{ card.faculty.employee_id }})
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-2">Room *</label>
+                    <select name="room" required
+                            class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition">
+                        <option value="">Select Room</option>
+                        {% for r in rooms %}
+                        <option value="{{ r.pk }}" {% if schedule.room.pk == r.pk %}selected{% endif %}>
+                            {{ r.room_number }} - {{ r.room_name }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-2">Day of Week *</label>
+                    <select name="day_of_week" required
+                            class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition">
+                        <option value="Monday" {% if schedule.day_of_week == "Monday" %}selected{% endif %}>Monday</option>
+                        <option value="Tuesday" {% if schedule.day_of_week == "Tuesday" %}selected{% endif %}>Tuesday</option>
+                        <option value="Wednesday" {% if schedule.day_of_week == "Wednesday" %}selected{% endif %}>Wednesday</option>
+                        <option value="Thursday" {% if schedule.day_of_week == "Thursday" %}selected{% endif %}>Thursday</option>
+                        <option value="Friday" {% if schedule.day_of_week == "Friday" %}selected{% endif %}>Friday</option>
+                        <option value="Saturday" {% if schedule.day_of_week == "Saturday" %}selected{% endif %}>Saturday</option>
+                        <option value="Sunday" {% if schedule.day_of_week == "Sunday" %}selected{% endif %}>Sunday</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-2">Subject</label>
+                    <input type="text" name="subject" value="{{ schedule.subject|default:'' }}"
+                           class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition">
+                </div>
+
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-2">Start Time *</label>
+                    <input type="time" name="start_time" value="{{ schedule.start_time|date:'H:i'|default:'' }}" required
+                           class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition">
+                </div>
+
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-2">End Time *</label>
+                    <input type="time" name="end_time" value="{{ schedule.end_time|date:'H:i'|default:'' }}" required
+                           class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition">
+                </div>
+            </div>
+
+            <div class="flex justify-end space-

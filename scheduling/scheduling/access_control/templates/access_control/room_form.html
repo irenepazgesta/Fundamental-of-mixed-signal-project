@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+
+{% block page_title %}{% if room %}Edit Room{% else %}Add Room{% endif %}{% endblock %}
+{% block page_subtitle %}{% if room %}Update room information{% else %}Create new room{% endif %}{% endblock %}
+
+{% block content %}
+<div class="max-w-3xl mx-auto">
+    <a href="{% url 'room_list' %}" class="inline-flex items-center space-x-2 text-blue-600 hover:text-blue-700 font-medium mb-6">
+        <i class="bi bi-arrow-left"></i>
+        <span>Back to Room List</span>
+    </a>
+
+    <div class="bg-white rounded-2xl shadow-lg p-8">
+        <h2 class="text-2xl font-bold text-gray-800 mb-6">
+            {% if room %}<i class="bi bi-pencil text-blue-600"></i> Edit Room
+            {% else %}<i class="bi bi-plus-circle text-blue-600"></i> Add New Room{% endif %}
+        </h2>
+
+        <form method="POST" class="space-y-6">
+            {% csrf_token %}
+            
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-2">Room Number *</label>
+                    <input type="text" name="room_number" value="{{ room.room_number|default:'' }}" required
+                           class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition">
+                </div>
+
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-2">Room Name *</label>
+                    <input type="text" name="room_name" value="{{ room.room_name|default:'' }}" required
+                           class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition">
+                </div>
+
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-2">Building *</label>
+                    <input type="text" name="building" value="{{ room.building|default:'' }}" required
+                           class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition">
+                </div>
+
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-2">Floor *</label>
+                    <input type="number" name="floor" value="{{ room.floor|default:'' }}" required
+                           class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition">
+                </div>
+
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-2">Capacity *</label>
+                    <input type="number" name="capacity" value="{{ room.capacity|default:'' }}" required
+                           class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition">
+                </div>
+
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-2">Room Type *</label>
+                    <select name="room_type" required
+                            class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition">
+                        <option value="Classroom" {% if room.room_type == "Classroom" %}selected{% endif %}>Classroom</option>
+                        <option value="Laboratory" {% if room.room_type == "Laboratory" %}selected{% endif %}>Laboratory</option>
+                        <option value="Office" {% if room.room_type == "Office" %}selected{% endif %}>Office</option>
+                        <option value="Conference" {% if room.room_type == "Conference" %}selected{% endif %}>Conference Room</option>
+                        <option value="Library" {% if room.room_type == "Library" %}selected{% endif %}>Library</option>
+                        <option value="Other" {% if room.room_type == "Other" %}selected{% endif %}>Other</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="flex justify-end space-x-3 pt-6 border-t">
+                <a href="{% url 'room_list' %}" 
+                   class="px-6 py-3 bg-gray-200 text-gray-700 rounded-xl hover:bg-gray-300 transition-colors font-medium">
+                    Cancel
+                </a>
+                <button type="submit" 
+                        class="px-6 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-xl hover:shadow-lg transition-all font-medium">
+                    <i class="bi bi-check-circle mr-2"></i>
+                    {% if room %}Update Room{% else %}Add Room{% endif %}
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

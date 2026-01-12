@@ -1,0 +1,155 @@
+{% extends 'base.html' %}
+
+{% block title %}{% if device %}Edit{% else %}Register{% endif %} ESP32 Device - RFID Access Control{% endblock %}
+{% block page_title %}{% if device %}Edit{% else %}Register{% endif %} ESP32 Device{% endblock %}
+{% block page_subtitle %}{% if device %}Update device information and room assignment{% else %}Register a new ESP32 device{% endif %}{% endblock %}
+
+{% block content %}
+<div class="max-w-3xl mx-auto">
+    <div class="bg-white rounded-3xl shadow-xl p-8 border border-gray-100">
+        
+        <!-- Header -->
+        <div class="mb-8">
+            <div class="flex items-center gap-4 mb-4">
+                <div class="w-16 h-16 bg-gradient-to-br from-purple-500 to-indigo-600 rounded-2xl flex items-center justify-center shadow-xl">
+                    <i class="bi bi-cpu-fill text-white text-3xl"></i>
+                </div>
+                <div>
+                    <h3 class="text-2xl font-bold text-gray-800">
+                        {% if device %}Edit ESP32 Device{% else %}Register New ESP32{% endif %}
+                    </h3>
+                    <p class="text-sm text-gray-600">
+                        {% if device %}Update the information below{% else %}Enter device details to register{% endif %}
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Form -->
+        <form method="POST" class="space-y-6">
+            {% csrf_token %}
+
+            <!-- Device ID -->
+            <div>
+                <label for="device_id" class="block text-sm font-bold text-gray-700 mb-2">
+                    <i class="bi bi-fingerprint text-purple-600"></i> Device ID *
+                </label>
+                <input type="text" 
+                       id="device_id" 
+                       name="device_id" 
+                       value="{{ device.device_id|default:'' }}"
+                       {% if device %}readonly{% endif %}
+                       class="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:border-blue-500 focus:ring-2 focus:ring-blue-200 transition-all duration-200 font-mono {% if device %}bg-gray-100{% endif %}"
+                       placeholder="ESP32-001"
+                       required>
+                <p class="text-xs text-gray-500 mt-2">
+                    <i class="bi bi-info-circle"></i> Unique identifier for this ESP32 (e.g., ESP32-001, ESP32-EB202)
+                </p>
+            </div>
+
+            <!-- Device Name -->
+            <div>
+                <label for="device_name" class="block text-sm font-bold text-gray-700 mb-2">
+                    <i class="bi bi-tag text-blue-600"></i> Device Name *
+                </label>
+                <input type="text" 
+                       id="device_name" 
+                       name="device_name" 
+                       value="{{ device.device_name|default:'' }}"
+                       class="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:border-blue-500 focus:ring-2 focus:ring-blue-200 transition-all duration-200"
+                       placeholder="e.g., Main Building ESP32, EB 202 Controller"
+                       required>
+                <p class="text-xs text-gray-500 mt-2">
+                    <i class="bi bi-info-circle"></i> Friendly name for easy identification
+                </p>
+            </div>
+
+            <!-- Assigned Room -->
+            <div>
+                <label for="room" class="block text-sm font-bold text-gray-700 mb-2">
+                    <i class="bi bi-door-open text-green-600"></i> Assigned Room
+                </label>
+                <select id="room" 
+                        name="room" 
+                        class="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:border-blue-500 focus:ring-2 focus:ring-blue-200 transition-all duration-200">
+                    <option value="">-- No Room Assigned --</option>
+                    {% for room in available_rooms %}
+                    <option value="{{ room.id }}" {% if device and device.room.id == room.id %}selected{% endif %}>
+                        {{ room.room_number }} - {{ room.room_name }} ({{ room.building }}, Floor {{ room.floor }})
+                    </option>
+                    {% endfor %}
+                </select>
+                <p class="text-xs text-gray-500 mt-2">
+                    <i class="bi bi-info-circle"></i> Select the room this ESP32 will control
+                </p>
+            </div>
+
+            <!-- MAC Address -->
+            <div>
+                <label for="mac_address" class="block text-sm font-bold text-gray-700 mb-2">
+                    <i class="bi bi-hdd-network text-indigo-600"></i> MAC Address (Optional)
+                </label>
+                <input type="text" 
+                       id="mac_address" 
+                       name="mac_address" 
+                       value="{{ device.mac_address|default:'' }}"
+                       class="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:border-blue-500 focus:ring-2 focus:ring-blue-200 transition-all duration-200 font-mono"
+                       placeholder="AA:BB:CC:DD:EE:FF"
+                       pattern="^([0-9A-Fa-f]{2}[:-]){5}([0-9A-Fa-f]{2})$">
+                <p class="text-xs text-gray-500 mt-2">
+                    <i class="bi bi-info-circle"></i> Hardware MAC address (format: AA:BB:CC:DD:EE:FF)
+                </p>
+            </div>
+
+            {% if device %}
+            <!-- Active Status -->
+            <div class="bg-gray-50 rounded-2xl p-6 border-2 border-gray-200">
+                <label class="flex items-center cursor-pointer">
+                    <input type="checkbox" 
+                           name="is_active" 
+                           {% if device.is_active %}checked{% endif %}
+                           class="w-6 h-6 text-blue-600 border-2 border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 cursor-pointer">
+                    <span class="ml-3 text-sm font-bold text-gray-800">
+                        <i class="bi bi-check-circle text-green-600"></i> Device is Active
+                    </span>
+                </label>
+                <p class="text-xs text-gray-500 mt-2 ml-9">
+                    Inactive devices will not process access requests
+                </p>
+            </div>
+            {% endif %}
+
+            <!-- Action Buttons -->
+            <div class="flex gap-4 pt-6 border-t-2 border-gray-200">
+                <button type="submit" 
+                        class="flex-1 flex items-center justify-center gap-2 px-6 py-4 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-2xl hover:scale-105 hover:shadow-xl transition-all duration-200 font-bold text-lg">
+                    <i class="bi bi-{% if device %}save{% else %}plus-circle{% endif %}-fill text-2xl"></i>
+                    {% if device %}Update Device{% else %}Register Device{% endif %}
+                </button>
+                <a href="{% url 'esp32_list' %}" 
+                   class="flex-1 flex items-center justify-center gap-2 px-6 py-4 bg-gray-200 text-gray-700 rounded-2xl hover:bg-gray-300 hover:scale-105 transition-all duration-200 font-bold text-lg">
+                    <i class="bi bi-x-circle-fill text-2xl"></i>
+                    Cancel
+                </a>
+            </div>
+        </form>
+
+        <!-- Instructions -->
+        {% if not device %}
+        <div class="mt-8 bg-blue-50 border-2 border-blue-200 rounded-2xl p-6">
+            <h4 class="font-bold text-blue-900 mb-3 flex items-center gap-2">
+                <i class="bi bi-lightbulb-fill text-blue-600"></i>
+                Setup Instructions
+            </h4>
+            <ol class="text-sm text-blue-800 space-y-2 list-decimal list-inside">
+                <li>Register the ESP32 with a unique Device ID</li>
+                <li>Assign it to a specific room</li>
+                <li>Update your ESP32 firmware with this Device ID</li>
+                <li>The ESP32 will only grant access for schedules in its assigned room</li>
+            </ol>
+        </div>
+        {% endif %}
+
+    </div>
+</div>
+{% endblock %}

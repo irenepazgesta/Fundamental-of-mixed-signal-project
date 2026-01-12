@@ -1,0 +1,282 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}ESP32 Setup - SNSU Attendance{% endblock %}
+
+{% block content %}
+
+<div class="mb-12 text-center">
+    <h1 class="text-6xl font-black text-transparent bg-clip-text bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600">
+        ESP32 Configuration
+    </h1>
+    <p class="text-2xl text-gray-600 mt-6">Complete Setup in One Step</p>
+</div>
+
+<div class="max-w-3xl mx-auto">
+    
+    <div class="bg-white rounded-3xl shadow-2xl p-8">
+        <div class="text-center mb-8">
+            <i class="fas fa-cog text-6xl text-indigo-600 mb-4"></i>
+            <h2 class="text-3xl font-black text-gray-900">Complete Setup</h2>
+            <p class="text-gray-600 mt-2">Configure WiFi & Server Connection</p>
+        </div>
+
+        <form id="completeSetupForm" class="space-y-6">
+            
+            <div class="p-4 bg-gray-50 rounded-xl border-2 border-gray-200">
+                <h3 class="font-bold text-gray-900 mb-3 flex items-center gap-2">
+                    <i class="fas fa-network-wired text-indigo-600"></i>
+                    ESP32 Connection
+                </h3>
+                <div>
+                    <label class="block text-sm font-bold text-gray-700 mb-2">
+                        ESP32 IP Address
+                    </label>
+                    <input type="text" id="esp32_ip" value="192.168.4.1" required
+                           class="w-full px-4 py-3 border-2 border-gray-300 rounded-xl focus:border-indigo-600 focus:outline-none transition-all">
+                    <p class="text-xs text-gray-500 mt-1">Default: 192.168.4.1 (AP mode)</p>
+                </div>
+            </div>
+
+            <div class="p-4 bg-blue-50 rounded-xl border-2 border-blue-200">
+                <h3 class="font-bold text-gray-900 mb-3 flex items-center gap-2">
+                    <i class="fas fa-wifi text-blue-600"></i>
+                    WiFi Settings
+                </h3>
+                
+                <button type="button" onclick="scanNetworks()" 
+                        class="w-full mb-4 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-bold rounded-xl shadow-lg hover:shadow-xl transform hover:scale-105 transition-all">
+                    <i class="fas fa-search mr-2"></i>Scan Networks
+                </button>
+
+                <div id="networkList" class="hidden space-y-2 max-h-48 overflow-y-auto p-3 bg-white rounded-xl mb-4"></div>
+
+                <div class="mb-4">
+                    <label class="block text-sm font-bold text-gray-700 mb-2">
+                        <i class="fas fa-wifi mr-2"></i>WiFi SSID
+                    </label>
+                    <input type="text" id="ssid" required
+                           class="w-full px-4 py-3 border-2 border-gray-300 rounded-xl focus:border-blue-600 focus:outline-none transition-all">
+                </div>
+
+                <div>
+                    <label class="block text-sm font-bold text-gray-700 mb-2">
+                        <i class="fas fa-lock mr-2"></i>Password
+                    </label>
+                    <input type="password" id="password"
+                           class="w-full px-4 py-3 border-2 border-gray-300 rounded-xl focus:border-blue-600 focus:outline-none transition-all">
+                    <p class="text-xs text-gray-500 mt-1">Leave empty for open networks</p>
+                </div>
+            </div>
+
+            <div class="p-4 bg-purple-50 rounded-xl border-2 border-purple-200">
+                <h3 class="font-bold text-gray-900 mb-3 flex items-center gap-2">
+                    <i class="fas fa-server text-purple-600"></i>
+                    Server Settings
+                </h3>
+                
+                <div class="mb-4">
+                    <label class="block text-sm font-bold text-gray-700 mb-2">
+                        <i class="fas fa-globe mr-2"></i>Django Server IP
+                    </label>
+                    <input type="text" id="server_ip" value="" required
+                           class="w-full px-4 py-3 border-2 border-gray-300 rounded-xl focus:border-purple-600 focus:outline-none transition-all">
+                    <p class="text-xs text-gray-500 mt-1">Auto-detected from this page URL</p>
+                </div>
+
+                <div class="mb-4">
+                    <label class="block text-sm font-bold text-gray-700 mb-2">
+                        <i class="fas fa-plug mr-2"></i>Server Port
+                    </label>
+                    <input type="number" id="server_port" value="8000" required
+                           class="w-full px-4 py-3 border-2 border-gray-300 rounded-xl focus:border-purple-600 focus:outline-none transition-all">
+                </div>
+
+                <button type="button" onclick="testServerConnection()" 
+                        class="w-full py-3 bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-700 hover:to-blue-700 text-white font-bold rounded-xl shadow-lg hover:shadow-xl transform hover:scale-105 transition-all">
+                    <i class="fas fa-vial mr-2"></i>Test Server Connection
+                </button>
+            </div>
+
+            <button type="submit" 
+                    class="w-full py-5 bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-700 hover:to-emerald-700 text-white font-black text-xl rounded-xl shadow-lg hover:shadow-xl transform hover:scale-105 transition-all">
+                <i class="fas fa-rocket mr-2"></i>Complete Setup
+            </button>
+        </form>
+
+        <div id="setupStatus" class="mt-4 p-3 rounded-xl hidden"></div>
+        
+        <div class="mt-6 p-4 bg-gradient-to-r from-indigo-50 to-purple-50 rounded-xl border-2 border-indigo-200">
+            <h3 class="font-bold text-gray-900 mb-3 text-sm flex items-center gap-2">
+                <i class="fas fa-info-circle text-indigo-600"></i>
+                Quick Setup Guide
+            </h3>
+            <ol class="text-xs text-gray-700 space-y-2 list-decimal list-inside">
+                <li>Connect to <strong>ESP32-RFID-Setup</strong> WiFi (password: <strong>12345678</strong>)</li>
+                <li>Scan and select your WiFi network</li>
+                <li>Verify the server IP is correct (auto-filled)</li>
+                <li>Click "Complete Setup" to configure everything at once</li>
+                <li>Wait 30 seconds for ESP32 to connect to WiFi and server</li>
+            </ol>
+        </div>
+    </div>
+</div>
+
+<script>
+    (function () {
+        const serverIpInput = document.getElementById('server_ip');
+        if (serverIpInput && !serverIpInput.value) {
+            serverIpInput.value = window.location.hostname;
+        }
+    })();
+
+    function showStatus(message, type) {
+        const element = document.getElementById('setupStatus');
+        const colors = {
+            success: 'bg-green-100 text-green-800 border-2 border-green-300',
+            error: 'bg-red-100 text-red-800 border-2 border-red-300',
+            info: 'bg-blue-100 text-blue-800 border-2 border-blue-300'
+        };
+        element.className = `mt-4 p-3 rounded-xl font-bold text-sm ${colors[type] || colors.info}`;
+        element.innerHTML = `<i class="fas fa-${type === 'success' ? 'check-circle' : type === 'error' ? 'exclamation-circle' : 'info-circle'} mr-2"></i>${message}`;
+        element.classList.remove('hidden');
+    }
+
+    async function scanNetworks() {
+        const esp32IP = document.getElementById('esp32_ip').value;
+        showStatus('Scanning networks... Please wait', 'info');
+        
+        try {
+            const response = await fetch(`/api/scan-networks/?esp32_ip=${encodeURIComponent(esp32IP)}`);
+            const data = await response.json();
+            
+            if (data.networks && data.networks.length > 0) {
+                const networkList = document.getElementById('networkList');
+                networkList.innerHTML = '<h4 class="font-bold text-gray-800 mb-2 text-sm"><i class="fas fa-list mr-2"></i>Available Networks:</h4>';
+                
+                data.networks.forEach(network => {
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'w-full text-left px-3 py-2 bg-white hover:bg-indigo-50 rounded-lg border border-gray-200 hover:border-indigo-400 transition-all text-sm';
+                    btn.innerHTML = `
+                        <div class="flex items-center justify-between">
+                            <div class="flex items-center gap-2">
+                                <i class="fas fa-wifi text-indigo-600 text-xs"></i>
+                                <strong class="text-gray-900">${network.ssid}</strong>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <span class="text-xs px-2 py-0.5 rounded-full ${network.encryption === 'open' ? 'bg-green-100 text-green-800' : 'bg-orange-100 text-orange-800'}">
+                                    ${network.encryption === 'open' ? 'Open' : 'Secured'}
+                                </span>
+                                <span class="text-xs text-gray-600">${network.rssi}dBm</span>
+                            </div>
+                        </div>
+                    `;
+                    btn.onclick = () => {
+                        document.getElementById('ssid').value = network.ssid;
+                        showStatus(`Selected: ${network.ssid}`, 'success');
+                    };
+                    networkList.appendChild(btn);
+                });
+                
+                networkList.classList.remove('hidden');
+                showStatus(`Found ${data.networks.length} networks`, 'success');
+            } else {
+                showStatus('No networks found', 'error');
+            }
+        } catch (error) {
+            showStatus('Scan failed: ' + error.message, 'error');
+        }
+    }
+
+    async function testServerConnection() {
+        const serverIP = document.getElementById('server_ip').value;
+        const serverPort = document.getElementById('server_port').value;
+        
+        if (!serverIP) {
+            showStatus('Please enter server IP', 'error');
+            return;
+        }
+        
+        showStatus('Testing connection to server...', 'info');
+        
+        try {
+            const response = await fetch(`http://${serverIP}:${serverPort}/api/check-registration-mode/`, {
+                method: 'GET',
+                mode: 'no-cors'
+            });
+            showStatus('✅ Server appears reachable!', 'success');
+        } catch (error) {
+            showStatus('⚠️ Cannot verify server connection. Make sure the server is running.', 'error');
+        }
+    }
+
+    document.getElementById('completeSetupForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        
+        const ssid = document.getElementById('ssid').value;
+        const password = document.getElementById('password').value;
+        const esp32IP = document.getElementById('esp32_ip').value;
+        const serverIP = document.getElementById('server_ip').value;
+        const serverPort = document.getElementById('server_port').value;
+        
+        if (!ssid) {
+            showStatus('Please enter WiFi SSID', 'error');
+            return;
+        }
+        
+        if (!serverIP) {
+            showStatus('Please enter server IP', 'error');
+            return;
+        }
+        
+        showStatus('Step 1/2: Configuring WiFi...', 'info');
+        
+        try {
+            const wifiResponse = await fetch('/api/save-wifi/', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    ssid: ssid,
+                    password: password,
+                    esp32_ip: esp32IP
+                })
+            });
+            
+            const wifiData = await wifiResponse.json();
+            
+            if (!wifiData.success) {
+                showStatus('WiFi configuration failed: ' + (wifiData.error || 'Unknown error'), 'error');
+                return;
+            }
+            
+            showStatus('Step 2/2: Configuring server...', 'info');
+            
+            const serverResponse = await fetch('/api/save-server/', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    server_ip: serverIP,
+                    server_port: parseInt(serverPort),
+                    esp32_ip: esp32IP
+                })
+            });
+            
+            const serverData = await serverResponse.json();
+            
+            if (serverData.success) {
+                showStatus('✅ Complete! ESP32 is configured. Wait 30 seconds for connection, then reconnect your device to the WiFi network.', 'success');
+            } else {
+                showStatus('Server configuration failed: ' + (serverData.error || 'Unknown error'), 'error');
+            }
+        } catch (error) {
+            showStatus('Setup failed: ' + error.message, 'error');
+        }
+    });
+</script>
+
+{% endblock %}
